@@ -101,6 +101,7 @@ docker rmi ispsae/nano_llm:4.0.0-jp7
 The data package contains the pre-compiled VILA models (MLC, for Thor and Orin), YOLO-World / YOLOE weights, Piper voices, demo videos, sample images and the RAG demo database (~10 GB to download, ~13 GB extracted). Once extracted, remove the image to free its space.
 
 ```bash
+# Ensure you are still in the Edge_Agent directory
 mkdir -p data
 docker run --rm -v $(pwd)/data:/data ispsae/edge_agent_data:4.0.0-jp7
 docker rmi ispsae/edge_agent_data:4.0.0-jp7
