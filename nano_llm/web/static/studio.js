@@ -24,6 +24,7 @@ include('/static/webrtc.js');
 include('/static/websocket.js');
 include('/static/debounce.js');
 include('/static/dialog_options.js');
+include('/static/vllm_models.js');
 include('/static/audio.js');
 include('/static/markdown.js');
 include('/static/perf_monitor.js');
@@ -157,13 +158,34 @@ function setCurrentPreset(name) {
     saveasAgentName.value = name;
 }
 
+// The Load menu: an idle AI Support holding the model is asked about first, since a second vLLM engine
+// next to it can take minutes or fail (2026-12-04, docs/superpowers/specs/2026-12-04-ai-support-idle-and-load-design.md).
+var loadPresetPending = false;
 function loadPreset(name) {
+  if( loadPresetPending )
+    return;   // a second click while the question is open
+  if( !(window.AISupport && AISupport.beforeLoad) ) {
+    loadPresetNow(name);
+    return;
+  }
+  loadPresetPending = true;
+  AISupport.beforeLoad(name).then(function(go) {
+    loadPresetPending = false;
+    if( go )
+      loadPresetNow(name, go.note);   // go: true, or {note} to show on the reload overlay
+  }, function() {
+    loadPresetPending = false;
+    loadPresetNow(name);
+  });
+}
+
+function loadPresetNow(name, note) {
   // Full pipeline replacement restarts the whole process (like New -> Discard)
   // instead of hot-swapping in place, then auto-loads this preset once the
   // fresh process comes back up. See dynamic_agent.py restart_and_load() for why.
   // (showReloadMessage/pollForReload are defined in studio.html)
   sendWebsocket({'restart_and_load': name});
-  showReloadMessage();
+  showReloadMessage(note);
   pollForReload();
 }
 

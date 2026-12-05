@@ -26,6 +26,7 @@ To download `nvidia/Cosmos-Reason2-2B`, open its model page once and accept the 
 | Model | Used for | Source | License |
 |---|---|---|---|
 | [YOLO-World v2](https://docs.ultralytics.com/models/yolo-world/) (`yolov8x-worldv2.pt`) | Object tracking, auto-labeling, open-vocabulary detection | In the data package | **AGPL-3.0** ([Ultralytics licensing](https://www.ultralytics.com/license)) |
+| [OpenAI CLIP ViT-B/32](https://github.com/openai/CLIP) (`ViT-B-32.pt`) | Text encoder of YOLO-World (class names to vectors) | In the data package (since 2026-12) | MIT |
 | [YOLOE](https://docs.ultralytics.com/models/yoloe/) (`yoloe-11l-seg.pt`) | Tracking an object by a drawn box | In the data package | **AGPL-3.0** ([Ultralytics licensing](https://www.ultralytics.com/license)) |
 | [google/owlv2-base-patch16-ensemble](https://huggingface.co/google/owlv2-base-patch16-ensemble) | Open-vocabulary detection | Downloaded | Apache-2.0 |
 | [openai/clip-vit-large-patch14-336](https://huggingface.co/openai/clip-vit-large-patch14-336) | RAG image search | Downloaded | MIT |

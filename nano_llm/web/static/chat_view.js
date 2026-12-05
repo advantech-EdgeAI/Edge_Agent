@@ -40,6 +40,28 @@ function escapeHTML(unsafe) {
     .replaceAll('\n', '<br/>');
 }
 
+// A tool's whole result (the card keeps the full text, the model gets a shortened
+// copy): a collapsed "Result" section under the card. Empty for a call with no result text.
+function toolResultHtml(text) {
+  if (text === undefined || text === null || text === '') return '';
+  return `<details class="timeline-tool-result-wrap"><summary>${chatWord('toolResult', 'Result')}</summary>` +
+         `<pre class="timeline-tool-result">${escapeHTML(text)}</pre></details>`;
+}
+
+// A turn_snapshot's state for the status bar: is a turn running, and its last turn_progress.
+function progressFromSnapshot(snapshot) {
+  let round = null, elapsed = null;
+  ((snapshot && snapshot['events']) || []).forEach(function(ev) {
+    if (ev['event'] === 'turn_progress') { round = ev['round']; elapsed = ev['elapsed_s']; }
+  });
+  return {running: !!(snapshot && snapshot['running']), round: round, elapsed_s: elapsed};
+}
+
+// "Round 3 · " in front of the status line once the engine has reported the round (turn_progress).
+function statusPrefix(roundIndex) {
+  return typeof roundIndex === 'number' ? chatWord('round', n => `Round ${n}`)(roundIndex + 1) + ' · ' : '';
+}
+
 function scrollBottom(container) {  // https://stackoverflow.com/a/21067431
   container.scrollTop = container.scrollHeight - container.clientHeight;
   //console.log(`scrolling to bottom ${container.scrollTop} ${container.scrollHeight} ${container.clientHeight}`);
@@ -134,6 +156,7 @@ function updateChatHistory(id, history) {
           `<div class="timeline-card-header">🔧 <span class="timeline-tool-name">${escapeHTML(history[n]['name'])}</span>` +
           (summary ? `<span class="timeline-tool-summary"> · ${escapeHTML(summary)}</span>` : '') +
           `<span class="timeline-tool-meta"> · ${label}</span></div>` +
+          toolResultHtml(history[n]['result']) +
           `</div><br/>`);
         continue;
       }
@@ -291,7 +314,7 @@ function addAgentLoopTimeline(name, history_id, type) {
   // Status bar under the chat (outside the scroll area): what the turn is doing and for how long.
   // Started/stopped from the history broadcast (last entry 'user' = a turn is running), phase
   // updated from timeline events.
-  let statusTimer = null, statusStart = 0, statusPhase = '';
+  let statusTimer = null, statusStart = 0, statusPhase = '', statusRound = null;
   function setStatusPhase(phase) {
     statusPhase = phase;
     if (statusTimer) renderStatus();
@@ -299,18 +322,27 @@ function addAgentLoopTimeline(name, history_id, type) {
   function renderStatus() {
     const el = document.getElementById(`${history_id}_status`);
     if (!el) return;
-    el.innerHTML = `<span class="agentloop-status-dot"></span>${escapeHTML(statusPhase)}… ` +
+    el.innerHTML = `<span class="agentloop-status-dot"></span>${escapeHTML(statusPrefix(statusRound) + statusPhase)}… ` +
                    `<span class="agentloop-status-time">${((Date.now() - statusStart) / 1000).toFixed(1)}s</span>`;
   }
   function startStatus() {
     if (statusTimer) return;
     statusStart = Date.now();
+    statusRound = null;
     statusPhase = chatWord('phaseThinking', 'Thinking');
     const el = document.getElementById(`${history_id}_status`);
     if (el) el.style.display = 'flex';
     renderStatus();
     statusTimer = setInterval(renderStatus, 200);
   }
+  // turn_progress events: the round, and the seconds since the question as the server counts
+  // them, so a page opened or reloaded mid-turn shows the real time instead of starting at 0.
+  function handleProgress(ev) {
+    if (typeof ev['round'] === 'number') statusRound = ev['round'];
+    if (typeof ev['elapsed_s'] === 'number') statusStart = Date.now() - ev['elapsed_s'] * 1000;
+    if (statusTimer) renderStatus();
+  }
+
   function stopStatus() {
     if (statusTimer) clearInterval(statusTimer);
     statusTimer = null;
@@ -510,6 +542,8 @@ function addAgentLoopTimeline(name, history_id, type) {
       statusEl.textContent = label;
     }
     card.el.classList.add('timeline-card-done', `timeline-card-${data['status']}`);
+    if (data['result'] && !card.el.querySelector('.timeline-tool-result-wrap'))
+      card.el.insertAdjacentHTML('beforeend', toolResultHtml(data['result']));
     setStatusPhase(chatWord('phaseThinking', 'Thinking'));
   }
 
@@ -623,10 +657,13 @@ function addAgentLoopTimeline(name, history_id, type) {
       lastToolCallKeyByRound = {};
       pendingCardQueue = [];
       unmatchedConfirmRequests = [];
+      // a page opened mid-turn: the history arrives only after the turn, so start the bar here
+      if (progressFromSnapshot(data).running) startStatus();
       replaying = true;
       try {
         data['events'].forEach(function(ev) {
-          if (ev['event'] === 'tool_call_pending') renderToolCallPending(ev);
+          if (ev['event'] === 'turn_progress') handleProgress(ev);
+          else if (ev['event'] === 'tool_call_pending') renderToolCallPending(ev);
           else if (ev['event'] === 'tool_call_resolved') renderToolCallResolved(ev);
           else renderSegmentEvent(ev);
         });
@@ -671,7 +708,8 @@ function addAgentLoopTimeline(name, history_id, type) {
       clearStreamingText();
       return;
     }
-    if (data['event'] === 'tool_call_pending') renderToolCallPending(data);
+    if (data['event'] === 'turn_progress') handleProgress(data);
+    else if (data['event'] === 'tool_call_pending') renderToolCallPending(data);
     else if (data['event'] === 'tool_call_resolved') renderToolCallResolved(data);
     else renderSegmentEvent(data);
   });
@@ -735,4 +773,4 @@ function mountAgentLoopChat(container, name, id, type, opts = {}) {
 }
 
 if (typeof module !== 'undefined')
-  module.exports = {summarizeToolArgs, TOOL_STATUS_LABELS, escapeHTML, chatWord};
+  module.exports = {summarizeToolArgs, TOOL_STATUS_LABELS, escapeHTML, chatWord, toolResultHtml, statusPrefix, progressFromSnapshot};

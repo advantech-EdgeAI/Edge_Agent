@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/static/bootstrap.css">
     <link rel="stylesheet" href="/static/studio.css">
     <link rel="stylesheet" href="/static/sensor_view.css">
+    <link rel="stylesheet" href="/static/ai_support.css">
 
     <!-- jQuery -->
     <script type='text/javascript' src="/static/jquery-3.6.3.min.js"></script>
@@ -20,6 +21,9 @@
 
     <script type='text/javascript' src="/static/sensor_view.js"></script>
     <script type='text/javascript' src="/static/studio.js"></script>
+    <!-- AI Support sidebar and draft layer (phase 4); the toolbar item is added by ai_support.js -->
+    <script type='text/javascript' src="/static/ai_support_logic.js"></script>
+    <script type='text/javascript' src="/static/ai_support.js"></script>
     
     <script type="text/javascript">
       window.onload = function() {
@@ -200,7 +204,7 @@
         setTimeout(tryOnce, intervalMs);
       }
 
-      function showReloadMessage() {
+      function showReloadMessage(note) {   // note: an optional line under the message (studio.js loadPresetNow)
          // Create an overlay
         const overlay = document.createElement('div');
         overlay.id = 'reloadOverlay';
@@ -244,6 +248,14 @@
 
         // Append the message and spinner to the overlay
         overlay.appendChild(message);
+        if (note) {
+          const noteEl = document.createElement('div');
+          noteEl.innerText = note;
+          noteEl.style.fontSize = '1.1rem';
+          noteEl.style.marginBottom = '1rem';
+          noteEl.style.color = '#ffc107';
+          overlay.appendChild(noteEl);
+        }
         overlay.appendChild(spinner);
 
         // Append the overlay to the page

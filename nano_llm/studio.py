@@ -98,7 +98,7 @@ def main(log_file, **args):
     print("Run with subprocess")
     write_to_log(log_file, "Program started with subprocess.")
 
-    from nano_llm.recovery import Supervisor, probe_health, sigterm_as_interrupt
+    from nano_llm.recovery import AuxService, Supervisor, probe_health, sigterm_as_interrupt
 
     def log(message):
         print(message)
@@ -107,8 +107,20 @@ def main(log_file, **args):
     # One watchdog for every way the child can get stuck or die (docs/superpowers/specs/
     # 2026-10-15-studio-self-recovery-design.md): no web answer, no exit after a restart
     # request, a plugin's report, a crash. It restarts with the last loaded preset.
+    def start_ai_support(model):
+        # AI Support (docs/superpowers/specs/2026-12-02-ai-support-assistant-design.md §2): its own
+        # session, so killing Studio's process tree never takes its model down with it
+        os.makedirs("/opt/NanoLLM/logs", exist_ok=True)
+        out = open(f"/opt/NanoLLM/logs/ai_support_{datetime.now():%Y-%m-%d}.log", "a")
+        try:
+            return subprocess.Popen([sys.executable, "-c", "from nano_llm.ai_support.service import run_cli; run_cli()"] + (["--model", model] if model else []),
+                                    cwd="/opt/NanoLLM", stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        finally:
+            out.close()           # the child keeps its own copy of the descriptor
+
     supervisor = Supervisor(start_child=lambda preset: start_child_process({**args, "load": preset}),
-                            probe=lambda: probe_health(args.get("web_port") or 8050), log=log)
+                            probe=lambda: probe_health(args.get("web_port") or 8050), log=log,
+                            aux=AuxService(start_ai_support, log))
     def clean_old_files():   # once per container start (nano_llm/retention.py, 2026-11-08)
         try:
             from nano_llm import retention

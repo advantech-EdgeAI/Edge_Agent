@@ -1,0 +1,57 @@
+/* Studio's AI Support sidebar and draft layer (ai_support.js; AI Support phase 4) */
+.ai-support-panel.offcanvas-end { width: 420px; max-width: 100vw; background: rgba(36, 36, 36, 0.98); color: #ddd; }
+.ai-support-panel .offcanvas-body { min-height: 0; }
+.ai-banner { font-size: 0.85rem; padding: 4px 8px; border-radius: 4px; margin-bottom: 6px; display: flex; align-items: center; }
+.ai-banner.ai-ok { background: rgba(40, 120, 60, 0.35); }
+.ai-banner.ai-info { background: rgba(80, 80, 80, 0.5); }
+.ai-banner.ai-error { background: rgba(160, 40, 40, 0.45); }
+.ai-banner.ai-busy .ai-banner-text::after { content: ' ⋯'; }
+.ai-chat { overflow-y: auto; flex: 1 1 0; min-height: 120px; font-size: 0.9rem; }
+.ai-msg { margin: 4px 0; padding: 6px 8px; border-radius: 6px; word-wrap: break-word; }
+.ai-msg p { margin: 0 0 0.4em; }
+.ai-msg p:last-child { margin-bottom: 0; }
+.ai-msg-user { background: rgba(60, 100, 160, 0.45); margin-left: 15%; }
+.ai-msg-assistant { background: rgba(70, 70, 70, 0.6); margin-right: 5%; }
+.ai-msg-assistant.ai-streaming { opacity: 0.85; }
+.ai-msg-tool { font-family: monospace; font-size: 0.75rem; color: #aaa; padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-msg-tool.ai-tool-running::before { content: '⋯ '; }
+.ai-msg-tool.ai-tool-error { color: #e88; }
+.ai-msg-alert { background: rgba(160, 110, 30, 0.4); font-size: 0.85rem; }
+.ai-input textarea { resize: vertical; }
+.ai-section-title { font-size: 0.8rem; text-transform: uppercase; color: #999; }
+/* Checks keep their own height: a long chat no longer squeezes them (user 2026-12-03) */
+.ai-checks-box { flex-shrink: 0; border-top: 1px solid #444; padding-top: 4px; }
+.ai-checks-toggle { background: none; border: 0; color: #ccc; text-align: left; font-size: 0.85rem; padding: 2px 0; }
+.ai-help-btn { background: none; border: 1px solid #666; color: #aaa; border-radius: 50%; width: 1.5em; height: 1.5em; font-size: 0.75rem; line-height: 1; padding: 0; }
+.ai-checks-help { font-size: 0.75rem; color: #bbb; background: rgba(80, 80, 80, 0.4); border-radius: 4px; padding: 4px 6px; margin: 2px 0; }
+.ai-verdict.ai-ok { color: #6c6; }
+.ai-verdict.ai-warning { color: #dc6; }
+.ai-verdict.ai-error { color: #e66; }
+.ai-verdict.ai-running { color: #8bf; }
+.ai-checks { min-height: 4.5em; max-height: 30vh; overflow-y: auto; font-size: 0.8rem; }
+.ai-check.ai-running::before { content: '⋯'; color: #8bf; }
+.ai-check { padding: 1px 0; }
+.ai-check::before { display: inline-block; width: 1.2em; }
+.ai-check.ai-ok::before { content: '✓'; color: #6c6; }
+.ai-check.ai-warning::before { content: '!'; color: #dc6; }
+.ai-check.ai-error::before { content: '✗'; color: #e66; }
+.ai-check.ai-info::before { content: '·'; color: #999; }
+.ai-check-sub { padding-left: 1.4em; color: #bbb; }
+.ai-notice { font-size: 0.8rem; min-height: 1.2em; margin-top: 4px; }
+.ai-notice.ai-ok { color: #6c6; }
+.ai-notice.ai-warning { color: #dc6; }
+.ai-notice.ai-error { color: #e66; }
+/* the draft layer in the node editor */
+.ai-draft-layer { flex-direction: column; min-height: 0; }
+.ai-draft-hint { font-size: 0.8rem; color: #dc6; padding: 2px 6px; }
+.ai-draft-canvas { flex-grow: 1; position: relative; min-height: 0; }
+.ai-draft-toggle .btn { padding: 0 6px; font-size: 0.75rem; color: #ccc; }
+.drawflow .drawflow-node.ai-draft-node { border: 2px dashed #6c6; background: rgba(50, 50, 50, 0.9); color: #ddd; min-width: 160px; width: auto; }
+.drawflow .drawflow-node.ai-draft-node.draft-warning { border-color: #dc6; }
+.drawflow .drawflow-node.ai-draft-node.draft-error { border-color: #e66; }
+.ai-draft-name { font-weight: 600; }
+.ai-draft-type { font-size: 0.75rem; color: #aaa; }
+@media (max-width: 576px) { .ai-support-panel.offcanvas-end { width: 100vw; } }
+.ai-msg table.md-table { border-collapse: collapse; margin: 4px 0; font-size: 0.85rem; display: block; overflow-x: auto; }
+.ai-msg table.md-table th, .ai-msg table.md-table td { border: 1px solid #555; padding: 2px 6px; text-align: left; vertical-align: top; }
+.ai-msg table.md-table th { background: rgba(255, 255, 255, 0.06); }

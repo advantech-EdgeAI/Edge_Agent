@@ -20,7 +20,11 @@ function optionLabel(o) {
 // <option> list for a <select>. With allowCustom (a free-text 'suggestions' field), a default that is not
 // among the options (a typed-in file path, the /dev/video0 placeholder with no camera connected) is added
 // first and selected, so the field shows it; a fixed 'options' list keeps choosing only from its options.
-function buildOptionsHtml(options, defaultValue, allowCustom = true) {
+// A field with an add window (type hint add_dialog, the vLLM model) ends with this entry; choosing it opens the
+// window instead of selecting it (grid.js bindAddOption).
+const ADD_OPTION_VALUE = '__add_option__';
+
+function buildOptionsHtml(options, defaultValue, allowCustom = true, addLabel = null) {
   const hasDefault = defaultValue !== undefined && defaultValue !== null && defaultValue !== '';
   const values = (options || []).map(o => String(optionValue(o)));
   let html = '';
@@ -33,6 +37,8 @@ function buildOptionsHtml(options, defaultValue, allowCustom = true) {
     const selected = (hasDefault && value === String(defaultValue)) ? ' selected="selected"' : '';
     html += `<option value="${escapeHtml(value)}"${selected}>${escapeHtml(optionLabel(o))}</option>\n`;
   }
+  if (addLabel)
+    html += `<option value="${ADD_OPTION_VALUE}">${escapeHtml(addLabel)}</option>\n`;
   return html;
 }
 
@@ -51,7 +57,8 @@ function liveSelectUpdates(parameters) {
     if (p.hidden) continue;
     const options = ('options' in p) ? p.options : (('suggestions' in p) ? p.suggestions : null);
     if (options === null) continue;
-    updates.push({param, html: buildOptionsHtml(options, p.default, !('options' in p)), help: p.help ? escapeHtml(p.help) : ''});
+    const addLabel = p.add_dialog ? p.add_dialog.label : null;
+    updates.push({param, html: buildOptionsHtml(options, p.default, !('options' in p), addLabel), help: p.help ? escapeHtml(p.help) : ''});
   }
   return updates;
 }
@@ -71,5 +78,27 @@ async function fetchLiveParameters(type, timeoutMs = 3000) {
   }
 }
 
+// The fields of a settings dialog the operator changed: `current` and `shown` map a field to the
+// text it holds now and the text the dialog last filled in (setStateDict). A field the dialog never
+// filled in counts as changed. (2026-12-01: OK used to send every field, re-setting models and cameras.)
+function changedFields(current, shown) {
+  const out = {};
+  for (const key in current)
+    if (!(key in shown) || current[key] !== shown[key])
+      out[key] = current[key];
+  return out;
+}
+
+// '' when name looks like a HuggingFace repo (org/name), else what to tell the operator.
+function hfRepoNameError(name) {
+  const s = String(name || '').trim();
+  if (!s)
+    return 'Enter a model name.';
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(s) || s.includes('..'))
+    return 'Use the form org/name, for example Qwen/Qwen3-VL-2B-Instruct.';
+  return '';
+}
+
 if (typeof module !== 'undefined')
-  module.exports = {liveFields, escapeHtml, optionValue, optionLabel, buildOptionsHtml, liveSelectUpdates, fetchLiveParameters};
+  module.exports = {liveFields, escapeHtml, optionValue, optionLabel, buildOptionsHtml, liveSelectUpdates, fetchLiveParameters,
+                    changedFields, ADD_OPTION_VALUE, hfRepoNameError};

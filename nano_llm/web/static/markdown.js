@@ -19,6 +19,13 @@ function renderMarkdownInline(text) {
   }).join('');
 }
 
+const MD_ROW = /^\s*\|.*\|\s*$/;
+const MD_SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+function markdownCells(line) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => renderMarkdownInline(c.trim()));
+}
+
 function renderMarkdown(escaped) {
   const lines = String(escaped).replace(/<br\/>/g, '\n').split('\n');
   const out = [];
@@ -35,7 +42,19 @@ function renderMarkdown(escaped) {
     list = null;
   }
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (code === null && MD_ROW.test(line) && i + 1 < lines.length && MD_SEPARATOR.test(lines[i + 1])) {
+      // a table: header row, separator, then rows while lines look like rows (AI Support answers, 2026-12-03)
+      flushParagraph(); flushList();
+      const head = markdownCells(line), rows = [];
+      i += 2;
+      while (i < lines.length && MD_ROW.test(lines[i])) rows.push(markdownCells(lines[i++]));
+      i--;
+      out.push('<table class="md-table"><thead><tr>' + head.map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' +
+               rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>');
+      continue;
+    }
     if (code !== null) {
       if (/^\s*```/.test(line)) {
         out.push('<pre class="md-code"><code>' + code.join('\n') + '</code></pre>');

@@ -1,0 +1,972 @@
+{
+ "AgentLoop": {
+  "inputs": [
+   "input"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "delta",
+   "partial",
+   "final",
+   "history",
+   "providers",
+   "backend",
+   "timeline"
+  ],
+  "runtime_parameters": {
+   "auto_continue": {
+    "default": "<expr>"
+   },
+   "compact_at": {
+    "default": "<expr>"
+   },
+   "compact_to": {
+    "default": "<expr>"
+   },
+   "keep_images": {
+    "default": "<expr>"
+   },
+   "max_output_tokens": {
+    "default": "<expr>"
+   },
+   "max_rounds": {
+    "default": "<expr>"
+   },
+   "max_tool_result_ratio": {
+    "default": "<expr>"
+   },
+   "protect_rounds": {
+    "default": "<expr>"
+   },
+   "save_conversation": {
+    "default": "<expr>"
+   },
+   "system_prompt": {
+    "default": "<expr>"
+   },
+   "thinking": {
+    "default": "<expr>"
+   },
+   "tool_guidance": {
+    "default": "<expr>"
+   },
+   "tool_timeout": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "AudioRecorder": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {}
+ },
+ "AutoLabeler": {
+  "inputs": [
+   "image"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image",
+   "json"
+  ],
+  "runtime_parameters": {
+   "class_names": {
+    "default": "<expr>"
+   },
+   "conf_threshold": {
+    "default": "<expr>"
+   },
+   "iou_threshold": {
+    "default": "<expr>"
+   },
+   "return_copy": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "AutoPrompt_ICL": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "list"
+  ],
+  "runtime_parameters": {
+   "ROI": {
+    "default": "<expr>"
+   },
+   "ROI_Coordinates": {
+    "default": "<expr>"
+   },
+   "seq_replace_mode": {
+    "default": "<expr>"
+   },
+   "template": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "Cosmos3Generator": {
+  "inputs": [
+   "prompt",
+   "image"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {
+   "height": {
+    "default": "<expr>"
+   },
+   "num_frames": {
+    "default": "<expr>"
+   },
+   "width": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "DatasetCollector": {
+  "inputs": [
+   "json"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {
+   "export_format": {
+    "default": "<expr>"
+   },
+   "include_negatives": {
+    "default": "<expr>"
+   },
+   "min_confidence": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "DatasetLoader": {
+  "inputs": [],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {}
+ },
+ "EventLog": {
+  "inputs": [
+   "event"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "state"
+  ],
+  "runtime_parameters": {
+   "keep": {
+    "default": "<expr>"
+   },
+   "output_dir": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "EventRecorder": {
+  "inputs": [
+   "video",
+   "trigger"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "event"
+  ],
+  "runtime_parameters": {
+   "encoder": {
+    "default": "<expr>"
+   },
+   "event_type": {
+    "default": "<expr>"
+   },
+   "max_seconds": {
+    "default": "<expr>"
+   },
+   "output_dir": {
+    "default": "<expr>"
+   },
+   "post_seconds": {
+    "default": "<expr>"
+   },
+   "pre_seconds": {
+    "default": "<expr>"
+   },
+   "record_fps": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "EventSummarizer": {
+  "inputs": [
+   "event"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "event",
+   "backend"
+  ],
+  "runtime_parameters": {
+   "max_output_tokens": {
+    "default": "<expr>"
+   },
+   "max_queue": {
+    "default": "<expr>"
+   },
+   "num_frames": {
+    "default": "<expr>"
+   },
+   "prompt": {
+    "default": "<expr>"
+   },
+   "scene_context": {
+    "default": "<expr>"
+   },
+   "timeout_seconds": {
+    "default": "<expr>"
+   },
+   "wait_ready_seconds": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "FrameCache": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {
+   "default_camera": {
+    "default": "<expr>"
+   },
+   "default_depth": {
+    "default": "<expr>"
+   },
+   "description": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "Image_Input": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {}
+ },
+ "KokoroTTS": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "audio"
+  ],
+  "runtime_parameters": {
+   "buffering": {
+    "default": "<expr>",
+    "end": true,
+    "help": "If 'punctuation', the TTS will wait to generate until the end of sentences for better dynamics.  If 'time', TTS will wait until audio gap-out approaches as to accumulate the most text.  If 'time,punctuation', it will wait for both.",
+    "name": "TTS Buffering"
+   },
+   "rate": {
+    "default": "<expr>",
+    "kwarg": "voice_rate"
+   },
+   "voice": {
+    "default": "<expr>",
+    "options": "<expr>"
+   }
+  }
+ },
+ "MQTT_Publisher": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {
+   "activate": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "NanoDB_Fashion": {
+  "inputs": [
+   "text/image"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "search",
+   "rag",
+   "preview"
+  ],
+  "runtime_parameters": {
+   "drop_inputs": {
+    "default": "<expr>"
+   },
+   "rag_sample_size": {
+    "default": "<expr>"
+   },
+   "rag_threshold": {
+    "default": "<expr>"
+   },
+   "search_time": {
+    "default": "<expr>"
+   },
+   "top_k": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "NanoLLM_ICL": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "delta",
+   "partial",
+   "final",
+   "words",
+   "history",
+   "tools"
+  ],
+  "runtime_parameters": {
+   "do_sample": {
+    "default": "<expr>",
+    "help": "If true, temperature/top_p sampling will be used over the logits.",
+    "type": "bool"
+   },
+   "drop_inputs": {
+    "default": "<expr>"
+   },
+   "max_new_tokens": {
+    "default": "<expr>",
+    "help": "The number of tokens to output in addition to the prompt.",
+    "type": "int"
+   },
+   "min_new_tokens": {
+    "default": "<expr>",
+    "help": "Force the model to generate a set number of output tokens (<0 to disable)",
+    "type": "int"
+   },
+   "repetition_penalty": {
+    "default": "<expr>",
+    "help": "The parameter for repetition penalty. 1.0 means no penalty",
+    "type": "float"
+   },
+   "system_prompt": {
+    "default": "<expr>"
+   },
+   "temperature": {
+    "default": "<expr>",
+    "help": "Randomness token sampling parameter (only used if do_sample=true)",
+    "type": "float"
+   },
+   "top_p": {
+    "default": "<expr>",
+    "help": "If set to < 1 and do_sample=True, only the smallest set of most probable tokens with probabilities that add up to top_p or higher are kept.",
+    "type": "float"
+   }
+  }
+ },
+ "One_Step_Alert": {
+  "inputs": [
+   "text"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "alert",
+   "json"
+  ],
+  "runtime_parameters": {
+   "alert": {
+    "default": "<expr>"
+   },
+   "alert_keyword": {
+    "default": "<expr>"
+   },
+   "check_time": {
+    "default": "<expr>"
+   },
+   "drop_inputs": {
+    "default": "<expr>"
+   },
+   "normal_keyword": {
+    "default": "<expr>"
+   },
+   "warning_message_text": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "OpenWord_FineTune": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "0"
+  ],
+  "runtime_parameters": {}
+ },
+ "OpenWord_detector": {
+  "inputs": [
+   "image"
+  ],
+  "open_parameters": true,
+  "outputs": [
+   "message",
+   "image",
+   "json",
+   "AllDetRes"
+  ],
+  "runtime_parameters": {
+   "activate": {
+    "default": "<expr>"
+   },
+   "drop_inputs": {
+    "default": "<expr>"
+   },
+   "json_path": {
+    "default": "<expr>"
+   },
+   "return_copy": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "PerformanceMonitor": {
+  "inputs": [],
+  "open_parameters": false,
+  "outputs": [
+   "state"
+  ],
+  "runtime_parameters": {
+   "refresh_seconds": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "PiperTTS": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "audio"
+  ],
+  "runtime_parameters": {
+   "buffering": {
+    "default": "<expr>",
+    "end": true,
+    "help": "If 'punctuation', the TTS will wait to generate until the end of sentences for better dynamics.  If 'time', TTS will wait until audio gap-out approaches as to accumulate the most text.  If 'time,punctuation', it will wait for both.",
+    "name": "TTS Buffering"
+   },
+   "rate": {
+    "default": "<expr>",
+    "kwarg": "voice_rate"
+   },
+   "speaker": {
+    "default": "<expr>",
+    "kwarg": "voice_speaker",
+    "options": "<expr>"
+   },
+   "voice": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "PromptBuilder": {
+  "inputs": [
+   "image"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {
+   "class_names": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "RateLimit": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "items"
+  ],
+  "runtime_parameters": {
+   "chunk": {
+    "default": "<expr>"
+   },
+   "drop_inputs": {
+    "default": "<expr>"
+   },
+   "rate": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "SafetyReview": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "confirm_request"
+  ],
+  "runtime_parameters": {
+   "confirm_timeout_seconds": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "Save_Pics": {
+  "inputs": [
+   "list"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {
+   "alert": {
+    "default": "<expr>"
+   },
+   "alert_keyword": {
+    "default": "<expr>"
+   },
+   "check_time": {
+    "default": "<expr>"
+   },
+   "drop_inputs": {
+    "default": "<expr>"
+   },
+   "max_images_per_day": {
+    "default": "<expr>"
+   },
+   "save_frames": {
+    "default": "<expr>"
+   },
+   "save_pics_folder": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "Skills_Hub": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "state"
+  ],
+  "runtime_parameters": {
+   "char_budget": {
+    "default": "<expr>"
+   },
+   "enabled_skills": {
+    "default": "<expr>",
+    "hidden": true
+   }
+  }
+ },
+ "TextStream": {
+  "inputs": [
+   "text"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {
+   "delta_color": {
+    "default": "limegreen",
+    "help": "Color to show the latest chunks of text from the stream.",
+    "type": "str"
+   },
+   "partial_color": {
+    "default": "dodgerblue",
+    "help": "Color for partial text that is not yet finalized.",
+    "type": "str"
+   },
+   "text_color": {
+    "default": "white",
+    "help": "Color to show normal text in.",
+    "type": "str"
+   }
+  }
+ },
+ "Tools_Hub": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "state",
+   "panel",
+   "overlay",
+   "judge"
+  ],
+  "runtime_parameters": {
+   "enabled_tools": {
+    "default": "<expr>",
+    "hidden": true
+   },
+   "module_settings": {
+    "default": "<expr>",
+    "hidden": true
+   },
+   "panels": {
+    "default": "<expr>",
+    "hidden": true
+   }
+  }
+ },
+ "Two_Steps_Alert": {
+  "inputs": [
+   "text"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "alert",
+   "json"
+  ],
+  "runtime_parameters": {
+   "alert": {
+    "default": "<expr>"
+   },
+   "alert_keyword": {
+    "default": "<expr>"
+   },
+   "drop_inputs": {
+    "default": "<expr>"
+   },
+   "first_check": {
+    "default": "<expr>"
+   },
+   "normal_keyword": {
+    "default": "<expr>"
+   },
+   "second_check": {
+    "default": "<expr>"
+   },
+   "warning_message_text": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "UserPrompt": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "text"
+  ],
+  "runtime_parameters": {}
+ },
+ "VADFilter": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "audio",
+   "interrupt"
+  ],
+  "runtime_parameters": {
+   "audio_chunk": {
+    "default": "<expr>",
+    "type": "float"
+   },
+   "interrupt_after": {
+    "default": "<expr>",
+    "type": "float"
+   },
+   "pre_roll": {
+    "default": "<expr>",
+    "type": "float"
+   },
+   "vad_threshold": {
+    "default": "<expr>",
+    "name": "Voice Threshold",
+    "range": [
+     0,
+     1
+    ],
+    "type": "float"
+   },
+   "vad_window": {
+    "default": "<expr>",
+    "name": "Window Length",
+    "type": "float"
+   }
+  }
+ },
+ "VLMLabelParser": {
+  "inputs": [
+   "text"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image",
+   "json"
+  ],
+  "runtime_parameters": {}
+ },
+ "VideoOutput": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {
+   "ROI": {
+    "default": "<expr>"
+   },
+   "ROI_Coordinates": {
+    "default": "<expr>"
+   },
+   "ROI_color": {
+    "default": "<expr>"
+   },
+   "mjpeg_port": {
+    "default": 0,
+    "hidden": true
+   },
+   "preview_max_side": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "VideoOverlay": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {
+   "background": {
+    "default": "<expr>"
+   },
+   "color": {
+    "default": "<expr>"
+   },
+   "font": {
+    "default": "<expr>"
+   },
+   "font_size": {
+    "default": "<expr>"
+   },
+   "line_length": {
+    "default": "<expr>"
+   },
+   "line_spacing": {
+    "default": "<expr>"
+   },
+   "opacity": {
+    "default": "<expr>"
+   },
+   "prefix_text": {
+    "default": "<expr>"
+   },
+   "return_copy": {
+    "default": "<expr>"
+   },
+   "x": {
+    "default": "<expr>"
+   },
+   "y": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "VideoSource": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {}
+ },
+ "WakeWord": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "question",
+   "say",
+   "chime",
+   "state"
+  ],
+  "runtime_parameters": {
+   "direction_tolerance_deg": {
+    "default": "<expr>"
+   },
+   "echo_threshold": {
+    "default": "<expr>"
+   },
+   "follow_up_seconds": {
+    "default": "<expr>"
+   },
+   "greetings": {
+    "default": "<expr>"
+   },
+   "listen_seconds": {
+    "default": "<expr>"
+   },
+   "require_wake_word": {
+    "default": "<expr>"
+   },
+   "thinking_timeout": {
+    "default": "<expr>"
+   },
+   "wake_first_chars": {
+    "default": "<expr>"
+   },
+   "wake_key": {
+    "default": "<expr>"
+   },
+   "wake_pinyin": {
+    "default": "<expr>"
+   },
+   "wake_prefixes": {
+    "default": "<expr>"
+   },
+   "wake_second_chars": {
+    "default": "<expr>"
+   }
+  }
+ },
+ "WakeWordFeedback": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {}
+ },
+ "WebAudioIn": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "audio"
+  ],
+  "runtime_parameters": {}
+ },
+ "WebAudioOut": {
+  "inputs": [
+   "audio"
+  ],
+  "open_parameters": false,
+  "outputs": [],
+  "runtime_parameters": {}
+ },
+ "WebVideoIn": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "image"
+  ],
+  "runtime_parameters": {}
+ },
+ "WhisperASR": {
+  "inputs": [
+   "0"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "final",
+   "partial"
+  ],
+  "runtime_parameters": {
+   "partial_transcripts": {
+    "default": "<expr>",
+    "type": "float"
+   }
+  }
+ },
+ "vLLM": {
+  "inputs": [
+   "input",
+   "system_prompt"
+  ],
+  "open_parameters": false,
+  "outputs": [
+   "delta",
+   "partial",
+   "final",
+   "history",
+   "reasoning",
+   "tool_calls"
+  ],
+  "runtime_parameters": {
+   "max_output_tokens": {
+    "default": "<expr>"
+   },
+   "min_p": {
+    "default": "<expr>"
+   },
+   "presence_penalty": {
+    "default": "<expr>"
+   },
+   "repetition_penalty": {
+    "default": "<expr>"
+   },
+   "strict_tools": {
+    "default": "<expr>"
+   },
+   "system_prompt": {
+    "default": "<expr>"
+   },
+   "temperature": {
+    "default": "<expr>"
+   },
+   "thinking": {
+    "default": "<expr>"
+   },
+   "thinking_token_budget": {
+    "default": "<expr>"
+   },
+   "top_k": {
+    "default": "<expr>"
+   },
+   "top_p": {
+    "default": "<expr>"
+   },
+   "video_fps": {
+    "default": "<expr>"
+   },
+   "video_mode": {
+    "default": "<expr>"
+   }
+  }
+ }
+}

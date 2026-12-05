@@ -1448,6 +1448,9 @@ function addVideoOutputWidget(name, id, title, grid_options) {
 }
 
 
+// what each settings field was last filled in with: OK sends only the fields that differ (changedFields)
+const dialogShown = {};
+
 function setStateDict(state_dicts) {
   for( plugin_name in state_dicts ) {
     const state_dict = state_dicts[plugin_name];
@@ -1455,6 +1458,7 @@ function setStateDict(state_dicts) {
       const id = document.getElementById(`${plugin_name}_config_${state_name}`);
       if( id != null ) {
         id.value = state_dict[state_name];
+        dialogShown[id.id] = id.value;
         // A <select> with options (addPluginDialog's dropdown fields) gets replaced
         // by a select2 widget - setting the native element's .value directly (as
         // above) doesn't repaint select2's own rendered UI, so without this the
@@ -1626,6 +1630,9 @@ function addPlugin(plugin) {
       addHubDialog(plugin_name, plugin_title);
     else
       addPluginDialog(plugin_name, 'config', plugin_title, null, plugin['parameters']);
+    // a vLLM node's settings also verify its model and manage the customer's own models (vllm_models.js)
+    if( plugin['type'] === 'vLLM' )
+      attachVllmModelsSection(plugin_name);
   }
 
   // SafetyReview's confirm dialog is a functional requirement (a gated tool call
@@ -2096,10 +2103,12 @@ function addGraphEditor(name, id, grid_options) {
     return true;
   }
 
-  let titlebar_html = pluginMenuBar();
+  // the AI Support draft layer (ai_support.js) fills the toggle and draws into #drawflow_draft
+  let titlebar_html = pluginMenuBar() + `<span id="ai_support_draft_toggle" class="ms-3"></span>`;
 
   let html = `
     <div id="drawflow" class="mt-1 flex-grow-1 w-100"></div>
+    <div id="drawflow_draft" class="mt-1 flex-grow-1 w-100" style="display: none"></div>
   `;
 
   let widget = addGridWidget(
@@ -2342,6 +2351,7 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
   html += `<div class="col-sm">`;
 
   var select2_args = {};
+  var add_dialogs = {};   // field id -> its add window (type hint add_dialog)
   let param_count = 0;
   
   for( param_name in parameters ) {
@@ -2386,12 +2396,19 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
       }
       else if( has_suggestions ) {
         var options = param['suggestions'];
-        select2_args[id] = {tags: true, placeholder: 'enter'}; //tags: true, placeholder: 'enter'};
+        if( param['add_dialog'] ) {
+          // the search box only searches; new names come through the "+ Add" entry's window (2026-12-04)
+          select2_args[id] = {};
+          add_dialogs[id] = param['add_dialog'];
+        }
+        else
+          select2_args[id] = {tags: true, placeholder: 'enter'}; //tags: true, placeholder: 'enter'};
       }
-      
+
       input_html += `<br/><select id="${id}" class="form-control select2" style="width: 100%;">\n`
       // options may be {value, label}: a camera shows its model, the preset stores its by-id (dialog_options.js)
-      input_html += buildOptionsHtml(options, param['default'], has_suggestions && !has_options);
+      input_html += buildOptionsHtml(options, param['default'], has_suggestions && !has_options,
+                                     (has_suggestions && param['add_dialog']) ? param['add_dialog']['label'] : null);
       input_html += `</select>\n`;
     }
     /*else if( 'suggestions' in param ) {
@@ -2437,28 +2454,41 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
   let onsubmit = function() {
     //console.log(`onsubmit(${plugin_name})`);
     let args = {};
-    
+    let current = {}, shown = {};
+
     for( param_name in parameters ) {
       if( parameters[param_name]['hidden'] )
         continue;
-      let value = document.getElementById(`${plugin_name}_${stage}_${param_name}`).value;
+      const field_id = `${plugin_name}_${stage}_${param_name}`;
+      const value = document.getElementById(field_id).value;
       if( value != undefined && value.length > 0 ) { // input.value are always strings
-        const type = parameters[param_name]['type'];
-        if( type == 'integer' || type == 'number' )
-          value = Number(value);
-        args[param_name] = value;
+        current[param_name] = value;
+        if( field_id in dialogShown )
+          shown[param_name] = dialogShown[field_id];
       }
     }
-    
+
+    // settings of a running plugin: only what the operator changed (2026-12-01: every field went
+    // out again, so a prompt edit also re-set the model, the camera and the rest)
+    const send = (stage == 'init') ? current : changedFields(current, shown);
+
+    for( param_name in send ) {
+      let value = send[param_name];
+      const type = parameters[param_name]['type'];
+      if( type == 'integer' || type == 'number' )
+        value = Number(value);
+      args[param_name] = value;
+    }
+
     console.log(`${stage}Plugin(${plugin_name}) =>`);
     console.log(args);
 
     args['name'] = plugin_name;
-    args['layout_node'] = nodeLayoutInsertPos();
-    
+
     let msg = {};
-    
+
     if( stage == 'init' ) {
+      args['layout_node'] = nodeLayoutInsertPos();   // where the new node goes (a running node keeps its place)
       args['type'] = plugin_name;
       msg['add_plugin'] = args;
     }
@@ -2476,8 +2506,74 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
     select2_args[select2_id]['dropdownParent'] = $(`#${dialog_id}`);
     $(`#${select2_id}`).select2(select2_args[select2_id]);
   }
-  
+
+  for( const add_id in add_dialogs )
+    bindAddOption(add_id, add_dialogs[add_id], dialog_id);
+
   return dialog_id;
+}
+
+// A select with an add window: choosing its last entry ("+ Add ...") keeps the current choice and opens a
+// small window over the dialog; a valid name is added to the list and selected (dialog_options.js).
+function bindAddOption(selectId, cfg, dialogId) {
+  const $select = $(`#${selectId}`);
+  let previous = $select.val();
+  $select.on('change', () => {
+    if( $select.val() !== ADD_OPTION_VALUE )
+      previous = $select.val();
+  });
+  $select.on('select2:select', (e) => {
+    if( e.params.data.id !== ADD_OPTION_VALUE )
+      return;
+    $select.val(previous).trigger('change');
+    openAddOptionWindow(cfg, dialogId, (name) => {
+      const exists = Array.from($select[0].options).some(o => o.value === name);
+      if( !exists )
+        $select.find(`option[value="${ADD_OPTION_VALUE}"]`).before(new Option(name, name));
+      $select.val(name).trigger('change');
+    });
+  });
+}
+
+function openAddOptionWindow(cfg, dialogId, onAdd) {
+  const host = document.querySelector(`#${dialogId} .modal-content`);
+  if( !host )
+    return;
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:absolute; inset:0; z-index:2000; background:rgba(0,0,0,0.55); ' +
+                          'display:flex; align-items:center; justify-content:center;';
+  overlay.innerHTML = `
+    <div class="card p-3 bg-dark text-light" style="width: min(460px, 90%);">
+      <h6>${escapeHtml(cfg.title)}</h6>
+      <input type="text" class="form-control" placeholder="${escapeHtml(cfg.placeholder)}">
+      <div class="add-option-error text-warning small mt-1"></div>
+      <div class="small mt-2" style="color: #c8ccd0;">${escapeHtml(cfg.help)}</div>
+      <div class="mt-3 text-end">
+        <button type="button" class="btn btn-sm btn-secondary me-2" data-act="cancel">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" data-act="add">Add</button>
+      </div>
+    </div>`;
+  host.appendChild(overlay);
+  const input = overlay.querySelector('input');
+  const error = overlay.querySelector('.add-option-error');
+  const close = () => overlay.remove();
+  const add = () => {
+    const problem = hfRepoNameError(input.value);
+    if( problem ) {
+      error.textContent = problem;
+      input.focus();
+      return;
+    }
+    close();
+    onAdd(input.value.trim());
+  };
+  overlay.querySelector('[data-act="cancel"]').onclick = close;
+  overlay.querySelector('[data-act="add"]').onclick = add;
+  input.addEventListener('keydown', (e) => {
+    if( e.key === 'Enter' ) { e.preventDefault(); e.stopPropagation(); add(); }
+    else if( e.key === 'Escape' ) { e.preventDefault(); e.stopPropagation(); close(); }   // not the whole dialog
+  });
+  setTimeout(() => input.focus(), 0);
 }
 
 function fitGridWidgetContents(el) {

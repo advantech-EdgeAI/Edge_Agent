@@ -234,7 +234,7 @@ const KIOSK_TEXT = {
        status: {},   // a node's own status text shown as it is (the booth branch names its sensors' here)
        thinking: '思考中...', thought: s => `思考了 ${s} 秒`, toolRunning: '執行中...', toolDone: '✓ 完成', toolError: '✗ 失敗',
        toolDenied: '已拒絕', toolTimeout: '已逾時', toolArgs: '參數', prepareTool: '準備呼叫工具', phaseThinking: '思考中',
-       phaseAnswering: '產生回答', phaseRun: n => `執行 ${n}`, phaseConfirm: '等待確認', phaseTool: '執行工具', allowConversation: '本次對話都允許',
+       phaseAnswering: '產生回答', phaseRun: n => `執行 ${n}`, phaseConfirm: '等待確認', phaseTool: '執行工具', toolResult: '結果', round: n => `第 ${n} 輪`, allowConversation: '本次對話都允許',
        compacting: '正在整理歷史對話...', chatError: '發生錯誤', eventWaitingModel: '等待摘要模型載入…', eventSummarizing: '摘要產生中…',
        // the single-screen page (2026-11-04): typed only, four numbers in the banner, a tag on the camera
        placeholderTyped: '輸入問題…', speedShort: '生成', ttft: '首字', powerShort: '功耗',
@@ -275,7 +275,7 @@ const KIOSK_TEXT = {
        status: {},
        thinking: 'Thinking...', thought: s => `Thought for ${s} s`, toolRunning: 'Running...', toolDone: '✓ Done', toolError: '✗ Failed',
        toolDenied: 'Denied', toolTimeout: 'Timed out', toolArgs: 'Arguments', prepareTool: 'Preparing a tool call', phaseThinking: 'Thinking',
-       phaseAnswering: 'Writing the answer', phaseRun: n => `Running ${n}`, phaseConfirm: 'Waiting for confirmation', phaseTool: 'Running the tool', allowConversation: 'Allow for this conversation',
+       phaseAnswering: 'Writing the answer', phaseRun: n => `Running ${n}`, phaseConfirm: 'Waiting for confirmation', phaseTool: 'Running the tool', toolResult: 'Result', round: n => `Round ${n}`, allowConversation: 'Allow for this conversation',
        compacting: 'Tidying up the conversation history...', chatError: 'Something went wrong', eventWaitingModel: 'Waiting for the summary model…', eventSummarizing: 'Writing the summary…',
        placeholderTyped: 'Type a question…', speedShort: 'Speed', ttft: 'First token', powerShort: 'Power',
        trackTag: {tracking: 'Tracking: ', lookingFor: 'Looking for: ', sep: '   '}, tryAsking: 'Try asking: ',

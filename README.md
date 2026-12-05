@@ -21,6 +21,8 @@ It runs entirely on Jetson devices: on-device computing, low-latency streaming a
 - **Interactive Environment**: Design and test automation agents and personal assistants in a browser-based node editor.
 - **Multimodal Integration**: Combine LLMs and VLMs with speech and vision transformers for comprehensive AI solutions.
 - **Agents that See and Act**: A VLM-driven agent calls tools to read live camera frames, track objects and answer questions about the scene. Risky actions wait for your confirmation in the browser. Add your own tools and skills from a [template](https://github.com/advantech-EdgeAI/edge_agent/wiki/02-functional-node-descriptions#adding-your-own-tools-and-skills).
+- **Your Own Models**: Besides the tested models, add any HuggingFace model to a vLLM node from its model list, then verify it with five short questions in the node's settings.
+- **AI Support**: Describe what the system should do, and a local model builds and checks a draft pipeline for you.
 - **Voice Interaction**: Wake word, speech recognition and spoken replies in Chinese and English.
 - **Event Recording**: Alerts save a video clip, and a VLM writes a summary of each event.
 - **Real-Time Sensor Integration**: Connect and interact with live sensors and I/O for real-world applications.
@@ -98,7 +100,7 @@ docker rmi ispsae/nano_llm:4.0.0-jp7
 
 ### 4. Extract the Data Package
 
-The data package contains the pre-compiled VILA models (MLC, for Thor and Orin), YOLO-World / YOLOE weights, Piper voices, demo videos, sample images and the RAG demo database (~10 GB to download, ~13 GB extracted). Once extracted, remove the image to free its space.
+The data package contains the pre-compiled VILA models (MLC, for Thor and Orin), YOLO-World / YOLOE weights and the CLIP text encoder YOLO-World uses, Piper voices, demo videos, sample images and the RAG demo database (~10 GB to download, ~13 GB extracted). Run it **inside the `edge_agent` folder**: it extracts into `data/` of the current folder, which is the only place Edge Agent reads (`start.sh` warns if it finds the package in `~/data`). Once extracted, remove the image to free its space.
 
 ```bash
 # Ensure you are still in the Edge_Agent directory
@@ -117,6 +119,7 @@ edge_agent/
 │   ├── models/
 │   │   ├── mlc/dist/      ← pre-compiled VILA models (MLC, Thor and Orin)
 │   │   ├── YoloWorld/     ← YOLO-World weights (detection, tracking, auto-labeling)
+│   │   ├── clip/          ← CLIP text encoder for YOLO-World
 │   │   ├── YOLOE/         ← YOLOE weights (tracking by a drawn box)
 │   │   ├── whisper/       ← voice activity detection model
 │   │   └── piper/         ← Piper TTS voices
@@ -150,11 +153,11 @@ Please keep your token safely. Do not share it with others.
 
 Some models are gated (for example `nvidia/Cosmos-Reason2-2B`, and `nvidia/Cosmos-1.0-Guardrail`, which the video generator downloads for its safety check): open the model page on Hugging Face once and accept its terms with the same account, or the download fails.
 
-The token is only needed to download models. Each model is downloaded the first time a preset uses it. Without `.env`, Edge Agent starts offline and uses only the models already in `data/models`.
+Each model is downloaded the first time a preset uses it. Without a token, public models still download and only gated models fail; a token that Hugging Face refuses is ignored with a notice. When huggingface.co cannot be reached, Edge Agent starts offline and uses only the models already in `data/models`.
 
 ### First Run Needs Internet
 
-The first time you load a preset, connect the device to the internet and set up `.env` first: the preset downloads the models it needs that are not in the data package. This includes the vLLM models, and also parts of presets that otherwise use the data package: VILA presets download the VILA vision encoder (~0.9 GB) and YOLO-World presets their text encoder (~0.3 GB). Without internet or without `.env`, such a preset fails to load the first time.
+The first time you load a preset, connect the device to the internet and set up `.env` first: the preset downloads the models it needs that are not in the data package. This includes the vLLM models, and the VILA vision encoder (~0.9 GB) for VILA presets. Without internet, such a preset fails to load the first time; gated models also need `.env`.
 
 Once every preset you use has loaded once, Edge Agent runs offline.
 
@@ -176,7 +179,7 @@ https://<YOUR_DEVICE_IP>:8050
 
 The browser warns that the connection is not private: on its first start Edge Agent makes a self-signed certificate for this device (in `certs/`). Choose **Advanced** → **Proceed** (or **Accept the Risk and Continue**) once.
 
-The first time a vLLM preset loads, it downloads the model and prepares it for your device: about 10 minutes for Cosmos-Reason2-2B, 20 minutes for Qwen3-VL-8B and 40 minutes for Qwen3.8-27B (depending on your network). Later loads take a few minutes. Do not restart Edge Agent while a model is downloading: the download does not resume and leaves partial files behind.
+The first time a vLLM preset loads, it downloads the model and prepares it for your device: about 10 minutes for Cosmos-Reason2-2B, 20 minutes for Qwen3-VL-8B and 40 minutes for Qwen3.8-27B (depending on your network). Later loads take a few minutes. The log and Studio show the download progress every minute; if Edge Agent restarts during a download, the unfinished files are removed and the download starts again.
 
 Presets that show video on the device's own screen need a desktop session: log in on the device first. Without one, the video is shown in the browser instead.
 
@@ -198,7 +201,26 @@ In Studio, open **Agent → Load** in the toolbar and pick a preset project for 
 
 Click **Display Mode** in the Studio toolbar, or open `https://<YOUR_DEVICE_IP>:8050/kiosk?screen=auto`, for a full-screen demo page of the current preset. Press **L** to switch between Chinese and English.
 
-### 5. Stop Edge Agent
+### 5. Use Another vLLM Model
+
+A vLLM node's **model** list holds the models we have tested (its search box searches this list). To use another Hugging Face model, choose **+ Add a HuggingFace model…** at the bottom of the list, enter its name (for example `Qwen/Qwen3-VL-4B-Instruct`) and press **Add**, then **Okay**:
+
+1. Edge Agent reads the model's settings from its files (tool-call format, thinking mode, images), downloads it the first time the node starts and lists it as *(unverified)*.
+2. In the node's settings, **Verify this model** asks the loaded model five short questions (English, Chinese, an image, a tool call, thinking: only what the model supports) and marks it *(verified)* or *(failed verification)*.
+3. **My models** in the same settings lists the models you added, each with **Delete**. *Also delete downloaded files* frees the disk space (if a node is still using the model, its files are deleted once no node uses it). The tested models cannot be deleted.
+
+A model whose repository ships its own Python code asks before it loads: allow it only if you trust the source. Your models are kept in `data/models/vllm_models.json`. The model must be supported by vLLM 0.27.1, and a large unquantized model needs disk space for all of its weights.
+
+### 6. Build a Preset with AI Support
+
+Press **AI Support** in the Studio toolbar and describe what the system should do (in Chinese or English). A local model reads the node documentation, builds a **draft** pipeline and checks it; the draft is shown in the node editor under **Draft (AI Support)**, and nothing runs until you say so.
+
+- Opening the sidebar loads nothing; **Start** loads AI Support's own model (Qwen3.8-27B-NVFP4, about 2 minutes, roughly 40 GB of memory). It stops when you press **Close AI Support** or after 15 minutes without use.
+- **Checks**: check 1 (nodes and settings) and check 2 (connections) run after every change. For check 3 AI Support asks your permission, then runs a copy of the draft for a few minutes; the preset running in Studio is replaced during the test and loaded again afterwards.
+- **Save as preset** writes `presets/<name>.json` (it asks before replacing one); **Run it** saves the draft and loads it.
+- Loading a preset while AI Support is idle first asks whether to close it: a second model loading next to it can take many minutes.
+
+### 7. Stop Edge Agent
 
 ```bash
 docker stop edge_agent_run

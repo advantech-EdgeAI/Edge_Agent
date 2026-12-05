@@ -8,8 +8,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -z "$HUGGINGFACE_TOKEN" ] && [ -f "$SCRIPT_DIR/.env" ]; then
     source "$SCRIPT_DIR/.env"
 fi
-# Without a token Studio starts offline: every model must already be under data/models.
-# With one, missing HuggingFace models download on first use - but only when huggingface.co is
+# Missing HuggingFace models download on first use - public ones without a token, gated ones with a
+# valid HUGGINGFACE_TOKEN (2026-12-02; before that no token meant offline) - but only when huggingface.co is
 # reachable: with no internet (a site whose only network port links two machines) online mode makes
 # every HuggingFace call wait for the network, so it starts offline too (2026-11-18).
 HUB_HOST=${EDGE_AGENT_HUB_HOST:-huggingface.co}
@@ -18,14 +18,33 @@ hub_reachable() {
     # DNS lookup + TCP connect, given up after 4 s (a DNS server that never answers, no route)
     timeout 4 bash -c "exec 3<>/dev/tcp/$HUB_HOST/$HUB_PORT" 2>/dev/null
 }
-if [ -n "$HUGGINGFACE_TOKEN" ] && hub_reachable; then
-    HF_ARGS=(--env HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN")
+# 401/403 from whoami = HuggingFace refuses this token (revoked, expired). Any other answer, or none, keeps
+# it: a network hiccup must not drop a good token. The token only ever goes to the hub itself.
+token_refused() {
+    local url=${EDGE_AGENT_HUB_WHOAMI_URL:-https://$HUB_HOST/api/whoami-v2}
+    local code
+    code=$(curl -s -o /dev/null -w '%{http_code}' -m 4 -H "Authorization: Bearer $HUGGINGFACE_TOKEN" "$url" 2>/dev/null) || true
+    [ "$code" = "401" ] || [ "$code" = "403" ]
+}
+if hub_reachable; then
+    if [ -n "$HUGGINGFACE_TOKEN" ] && token_refused; then
+        # a refused token makes HuggingFace refuse even public downloads: start without it (2026-12-02)
+        echo "The HUGGINGFACE_TOKEN in .env was not accepted by HuggingFace (revoked or expired): starting without it -"
+        echo "  public models still download; gated ones need a new token in .env."
+        HUGGINGFACE_TOKEN=""
+    fi
+    if [ -n "$HUGGINGFACE_TOKEN" ]; then
+        HF_ARGS=(--env HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN")
+    else
+        # no token: public models download, gated ones need one (custom vLLM models, 2026-12-02)
+        [ -f "$SCRIPT_DIR/.env" ] || echo "No HUGGINGFACE_TOKEN (.env): public models download on first use; gated models need HUGGINGFACE_TOKEN=hf_... in .env."
+        HF_ARGS=()
+    fi
 elif [ -n "$HUGGINGFACE_TOKEN" ]; then
     echo "Cannot reach $HUB_HOST: starting offline - models are read from data/models only."
     HF_ARGS=(--env HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" --env HF_HUB_OFFLINE=1 --env TRANSFORMERS_OFFLINE=1)
 else
-    echo "No HUGGINGFACE_TOKEN (.env): starting offline - models are read from data/models only."
-    echo "  To download missing models, create .env in the project root with HUGGINGFACE_TOKEN=hf_..."
+    echo "No HUGGINGFACE_TOKEN (.env) and $HUB_HOST cannot be reached: starting offline - models are read from data/models only."
     HF_ARGS=(--env HF_HUB_OFFLINE=1 --env TRANSFORMERS_OFFLINE=1)
 fi
 
@@ -149,6 +168,20 @@ if [ -f "$CERT_DIR/server.cert.pem" ] && [ -f "$CERT_DIR/server.key.pem" ]; then
                --env SSL_CERT=/etc/edge_agent_certs/server.cert.pem --env SSL_KEY=/etc/edge_agent_certs/server.key.pem)
 fi
 
+# The data package extracts into $(pwd)/data, wherever README step 4 was run (2026-12-03: one went to
+# ~/data, so tracking downloaded its weights over a slow network and never loaded). Warn only when a
+# package is found elsewhere: data/ built by hand has no DATA_MANIFEST.txt and must not warn.
+if [ ! -f "$SCRIPT_DIR/data/DATA_MANIFEST.txt" ]; then
+    for d in "$HOME/data" "$PWD/data"; do
+        if [ -f "$d/DATA_MANIFEST.txt" ] && [ "$(cd "$d" && pwd)" != "$SCRIPT_DIR/data" ]; then
+            echo "  WARNING: the data package was extracted into $d, but Edge Agent reads $SCRIPT_DIR/data."
+            echo "           Copy it there (existing files are kept), then delete $d yourself:"
+            echo "             sudo cp -a -n $d/. $SCRIPT_DIR/data/"
+            break
+        fi
+    done
+fi
+
 # nanoowl/data/ is git-ignored, so a fresh clone has no such folder and trtexec cannot write the
 # OwlV2 TensorRT engine there on first use (MIC-741 fresh install, 2026-11-20).
 mkdir -p "$SCRIPT_DIR/nanoowl/data"
@@ -196,6 +229,7 @@ docker run \
   --env EDGE_AGENT_VLLM_LOAD_WATCHDOG_SEC=1800 \
   --env PYTHONUTF8=1 \
   --env VLLM_NO_USAGE_STATS=1 --env DO_NOT_TRACK=1 --env ORT_DISABLE_TELEMETRY=1 --env HF_HUB_DISABLE_TELEMETRY=1 \
+  --env HF_HUB_DISABLE_PROGRESS_BARS=1 \
   --privileged \
   --ulimit core=0 \
   -v /etc/machine-id:/etc/machine-id \

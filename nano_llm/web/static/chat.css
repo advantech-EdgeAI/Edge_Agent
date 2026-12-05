@@ -258,6 +258,14 @@ html, body {
 	opacity: 0.7;
 }
 .timeline-tool-args-wrap[open] > summary { margin-bottom: 2px; }
+/* a tool's whole result: collapsed under the card, scrolls when long */
+.timeline-tool-result-wrap > summary {
+	cursor: pointer;
+	font-size: 85%;
+	opacity: 0.7;
+}
+.timeline-tool-result-wrap[open] > summary { margin-bottom: 2px; }
+.timeline-tool-result { font-size: 85%; white-space: pre-wrap; word-break: break-all; margin: 4px 0; max-height: 20em; overflow: auto; }
 
 /* Markdown inside answers (markdown.js) */
 .chat-message-bot p { margin: 0; }
@@ -280,6 +288,8 @@ html, body {
 	margin: 6px 0 0 0;
 }
 .chat-message-bot pre.md-code code { background: none; padding: 0; }
+.chat-message-bot table.md-table { border-collapse: collapse; margin: 4px 0; font-size: 90%; }
+.chat-message-bot table.md-table th, .chat-message-bot table.md-table td { border: 1px solid rgba(255, 255, 255, 0.25); padding: 2px 6px; text-align: left; vertical-align: top; }
 .chat-message-bot .md-heading { font-weight: bold; margin-top: 6px; }
 .chat-message-bot .md-heading:first-child { margin-top: 0; }
 .chat-message-bot hr.md-rule { margin: 6px 0; opacity: 0.4; }
