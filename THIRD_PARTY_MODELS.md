@@ -9,7 +9,13 @@ Edge Agent runs models made by other organizations. Each model keeps its own lic
 
 | Model | Used for | Source | License |
 |---|---|---|---|
-| [nvidia/Qwen3.8-27B-NVFP4](https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4) | Agent chat (`Harness-Chat-*`) | Downloaded | Apache-2.0 |
+| [nvidia/Qwen3.8-27B-NVFP4](https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4) | Agent chat (`Harness-Chat-*`), AI Support (in its model menu) | Downloaded | Apache-2.0 |
+| [nvidia/Qwen4-35B-A3B-FP4-Local](https://huggingface.co/nvidia/Qwen4-35B-A3B-FP4-Local) | AI Support (default), agent chat (`Harness-Chat-*_Qwen4-35B-A3B-NVFP4`) | Downloaded | Apache-2.0 |
+| [Qwen/Qwen4-35B-A3B-FP8](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) | Selectable in the vLLM node | Downloaded | Apache-2.0 |
+| [nvidia/Qwen3.6-35B-A3B-NVFP4](https://huggingface.co/nvidia/Qwen3.6-35B-A3B-NVFP4) | Selectable in the vLLM node | Downloaded | Apache-2.0 |
+| [ornith-ai/Ornith-1.5-35B-A3B-NVFP4](https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-NVFP4) | Selectable in the vLLM node | Downloaded | MIT |
+| [nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8](https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8) | Selectable in the vLLM node | Downloaded | [NVIDIA Open Model Agreement](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/) |
+| [nvidia/Cosmos-Reason2-8B](https://huggingface.co/nvidia/Cosmos-Reason2-8B) | Selectable in the vLLM node | Downloaded | [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license) |
 | [Qwen/Qwen3-VL-8B-Instruct-FP8](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-FP8) | Event summaries, scene description | Downloaded | Apache-2.0 |
 | [nvidia/Cosmos3-Nano](https://huggingface.co/nvidia/Cosmos3-Nano) | Alert presets, event detection, video generation | Downloaded | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) |
 | [nvidia/Cosmos-Reason2-2B](https://huggingface.co/nvidia/Cosmos-Reason2-2B) | Fire alert | Downloaded | [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license) |
@@ -19,7 +25,7 @@ Edge Agent runs models made by other organizations. Each model keeps its own lic
 | [Efficient-Large-Model/VILA1.5-3b](https://huggingface.co/Efficient-Large-Model/VILA1.5-3b), [VILA1.5-13b](https://huggingface.co/Efficient-Large-Model/VILA1.5-13b) | MLC alert and RAG presets | In the data package (MLC-converted) | **CC-BY-NC-4.0 (non-commercial)** |
 | [Efficient-Large-Model/Llama-3-VILA1.5-8B](https://huggingface.co/Efficient-Large-Model/Llama-3-VILA1.5-8B) | MLC alert presets | In the data package (MLC-converted) | **CC-BY-NC-4.0 (non-commercial)**, and the [Meta Llama 3 Community License](https://www.llama.com/llama3/license/). Built with Meta Llama 3. |
 
-To download `nvidia/Cosmos-Reason2-2B`, open its model page once and accept the terms with the Hugging Face account of your token.
+To download `nvidia/Cosmos-Reason2-2B` or `nvidia/Cosmos-Reason2-8B`, open its model page once and accept the terms with the Hugging Face account of your token.
 
 ## Detection, tracking and embedding models
 

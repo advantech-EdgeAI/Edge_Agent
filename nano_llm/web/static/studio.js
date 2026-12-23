@@ -5,25 +5,18 @@ function include(file) {
     
     script.src = file;
     script.type = 'text/javascript';
-    script.defer = true;
+    script.defer = true;   // no effect on a script added from JS: each runs once loaded, not in include() order
  
     document.getElementsByTagName('head').item(0).appendChild(script);
 }
 
-// include('https://cdnjs.cloudflare.com/ajax/libs/gridstack.js/10.1.2/gridstack-all.min.js');
-// include('https://cdn.jsdelivr.net/gh/jerosoler/Drawflow/dist/drawflow.min.js');
 include('/static/gridstack-all.min.js');
 include('/static/drawflow.min.js');
 
-
-// include('/static/jquery-3.6.3.min.js');
-// include('/static/bootstrap.bundle.min.js');
-// include('/static/select2.min.js');
-        
-include('/static/webrtc.js');
 include('/static/websocket.js');
 include('/static/debounce.js');
 include('/static/dialog_options.js');
+include('/static/param_guide_logic.js');
 include('/static/vllm_models.js');
 include('/static/audio.js');
 include('/static/markdown.js');
@@ -64,7 +57,6 @@ function loadStudio(config) {
   if( viewMode !== 'pipeline' )
     startSensorSignalWatch();   // sensor_view.js
 
-  //setTimeout( ()=>{ debugger }, 5000);
 }
 
 function onWebsocketMsg(payload, type, metadata) {
@@ -119,6 +111,10 @@ function onWebsocketMsg(payload, type, metadata) {
     if( 'alert' in payload ) {
       addAlert(payload['alert']);
     }
+
+    if( 'save_result' in payload ) {
+      onSaveResult(payload['save_result']);
+    }
   }
   else if( type == MESSAGE_AUDIO ) {
     onAudioOutput(payload);
@@ -133,28 +129,37 @@ function removeAll(name) {
   pollForReload();
 }
 
-function clearCache(name) {
-  sendWebsocket({'clear_cache': {}});
+// The save whose result somebody waits for: {name, onSaved}. A failed one shows the server's alert, nothing else.
+let pendingSave = null;
+function savePreset(name, onSaved) {
+  pendingSave = onSaved ? {name: name, onSaved: onSaved} : null;
+  sendWebsocket({'save': name});
 }
 
-function savePreset(name) {
-  sendWebsocket({'save': name});
+function onSaveResult(result) {   // sent to every page: another page's save has another name
+  if( pendingSave == null || result['name'] !== pendingSave.name )
+    return;
+  const onSaved = pendingSave.onSaved;
+  pendingSave = null;
+  if( result['ok'] )
+    onSaved();
 }
 
 function setCurrentPreset(name) {
   // Default the Save dialogs to overwriting the preset that's actually loaded,
   // instead of always offering the hardcoded "MyAgent" placeholder. Leave the
   // fields alone when nothing is loaded (a fresh/discarded pipeline) so they
-  // keep their existing value rather than showing a blank or stale name.
+  // keep their existing value rather than showing a blank or stale name, and while
+  // their window is open: every page gets this message whenever one of them opens.
   if( !name )
     return;
 
   const saveAgentName = document.getElementById('saveAgentName');
-  if( saveAgentName )
+  if( saveAgentName && !inOpenDialog(saveAgentName) )
     saveAgentName.value = name;
 
   const saveasAgentName = document.getElementById('saveasAgentName');
-  if( saveasAgentName )
+  if( saveasAgentName && !inOpenDialog(saveasAgentName) )
     saveasAgentName.value = name;
 }
 
@@ -189,18 +194,8 @@ function loadPresetNow(name, note) {
   pollForReload();
 }
 
-function insertPreset(name, context=true) {
-  if( context ) {
-    sendWebsocket({
-      'insert': {
-        'path': name, 
-        'layout_node': nodeLayoutInsertPos()
-      }
-    });
-  }
-  else {
-    sendWebsocket({'insert': name});
-  }
+function insertPreset(name) {
+  sendWebsocket({'insert': {'path': name, 'layout_node': nodeLayoutInsertPos()}});
 }
 
 function setPresets(presets) {
@@ -215,8 +210,14 @@ function setPresets(presets) {
   context_menu.empty();
   
   presets.forEach((preset) => {
-    load_menu.append(`<li><a class="dropdown-item" href="#" onclick="loadPreset('${preset}')">${preset}</a></li>`);
-    insert_menu.append(`<li><a class="dropdown-item" href="#" onclick="insertPreset('${preset}')">${preset}</a></li>`);
-    context_menu.append(`<li><a class="dropdown-item" href="#" onclick="insertPreset('${preset}', true)">${preset}</a></li>`);
+    load_menu.append(presetMenuItem(preset, loadPreset));
+    insert_menu.append(presetMenuItem(preset, insertPreset));
+    context_menu.append(presetMenuItem(preset, insertPreset));
   });
+}
+
+function presetMenuItem(preset, action) {
+  // the name as text and the action as a closure: a preset's file name never becomes HTML or script
+  const link = $('<a class="dropdown-item" href="#"></a>').text(preset).on('click', () => action(preset));
+  return $('<li></li>').append(link);
 }

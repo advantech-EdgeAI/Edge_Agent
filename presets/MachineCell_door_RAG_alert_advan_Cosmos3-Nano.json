@@ -236,15 +236,13 @@
    },
    "max_output_tokens": 60,
    "system_prompt": "You are a helpful and friendly AI assistant.",
-   "max_tool_calls": 10,
-   "max_history_turns": 20,
    "init_kwargs": {
     "max_output_tokens": 60,
     "drop_inputs": true,
     "system_prompt": "You are a helpful and friendly AI assistant.",
     "name": "vLLM",
     "model": "nvidia/Cosmos3-Nano",
-    "gpu_memory_utilization": 0.3,
+    "gpu_memory_gb": 38.4,
     "max_model_len": 8192
    }
   },

@@ -15,23 +15,12 @@ var suppressGridRemoved = false; // suppress 'removed' events during programmati
 var webVideoInPlugins = new Set();  // names of WebVideoIn plugins currently on the graph (see audio.js setWebVideoInCount())
 
 
-// Called by studio.js onWebsocketMsg when a MESSAGE_VIDEO_FRAME arrives.
-// metadata = first 8 chars of plugin name (null-padded ASCII from server).
-function onVideoFrameReceived(frameData, metadata) {
-  for (const [pluginName, listener] of Object.entries(videoFrameListeners)) {
-    // Match on prefix: server encodes up to 8 chars of the plugin name
-    if (!metadata || pluginName.startsWith(metadata) || metadata.startsWith(pluginName.substring(0, 8))) {
-      listener(frameData);
-      sensorSignalSeen(pluginName);   // sensor_view.js: clears "Signal lost"
-      return;
-    }
-  }
-  // Fallback: single registered listener
-  const keys = Object.keys(videoFrameListeners);
-  if (keys.length === 1) {
-    videoFrameListeners[keys[0]](frameData);
-    sensorSignalSeen(keys[0]);
-  }
+// Called by studio.js onWebsocketMsg when a MESSAGE_VIDEO_FRAME of the VideoOutput `pluginName` arrives.
+function onVideoFrameReceived(frameData, pluginName) {
+  if( !(pluginName in videoFrameListeners) )
+    return;
+  videoFrameListeners[pluginName](frameData);
+  sensorSignalSeen(pluginName);   // sensor_view.js: clears "Signal lost"
 }
 var ignoreGraphEvents=false;
 
@@ -66,9 +55,9 @@ function customizeNode(plugin_name, color = '#add8e6', label = 'Advantech', labe
 function addGrid() {
   grid = GridStack.init({'column': 12, 'cellHeight': 50, 'float': true});
 
-  // Dual-screen exhibition display (2026-09-19): the camera-only kiosk screen is
+  // Dual-screen exhibition display (2026-09-19): the sensor view (?view=sensor) is
   // locked against drag/resize by default so booth visitors can't rearrange it -
-  // use ?view=camera&edit=1 during setup to unlock it temporarily, then drop
+  // use ?view=sensor&edit=1 during setup to unlock it temporarily, then drop
   // &edit=1 again before the show. ?view=pipeline and the everyday no-param URL
   // stay fully interactive, exactly like today.
   if( viewMode === 'sensor' && !viewEditUnlocked ) {
@@ -133,19 +122,6 @@ function addGrid() {
       }});
     });
   });
-  
-  
-  /*grid.on('resize', function(event, el) {
-    fitGridWidgetContents(el);
-  });*/
-
-  /*addGraphEditor();
-
-  drawflow = new Drawflow(document.getElementById("drawflow"));
-  drawflow.start();
-  
-  drawflow.on('connectionCreated', onNodeConnectionCreated);
-  drawflow.on('connectionRemoved', onNodeConnectionRemoved);*/
 }
 
 function addGridWidget(id, title, html, titlebar_html, grid_options) {
@@ -168,7 +144,7 @@ function addGridWidget(id, title, html, titlebar_html, grid_options) {
     title_html += `<span class="mb-2">`;
     
     if( title != undefined )
-      title_html += `<h5 class="d-inline">${title}</h5>`;
+      title_html += `<h5 class="d-inline">${escapeHtml(title)}</h5>`;
 
     title_html += `<button id="${id}_close" type="button" class="btn-close float-end float-top ms-2" aria-label="Close"></button>`;
     
@@ -180,22 +156,6 @@ function addGridWidget(id, title, html, titlebar_html, grid_options) {
 
     title_html += `</span>`;
   }    
-  //  position: absolute; right: 15px;
-  /*let card_html = `
-  <div class="card ms-1 mt-1">
-    <div class="card-body d-flex flex-column h-100">
-      <div class="card-title" data-bs-toggle="collapse" href="${id}" role="button">
-        <h5 class="d-inline">${title}</h5>
-        <span class="float-end float-top fa fa-chevron-circle-down fa-lg mt-1 ms-1 me-1" data-bs-toggle="collapse" href="#${id}" id="${id}_collapse_btn" title="Minimize"></span>
-        ${titlebar_html}
-      </div>
-      <div class="collapse show d-flex flex-column h-100" id="${id}">
-          ${html}
-      </div>
-    </div>
-  </div>
-  `;*/
-
   let card_html = `
   <div class="card" id="${id}">
     <div class="card-body d-inline-flex flex-column h-100">
@@ -228,9 +188,7 @@ function addGridWidget(id, title, html, titlebar_html, grid_options) {
   
   if( btn_config != undefined ) {
       btn_config.addEventListener('click', function(e) {
-        sendWebsocket({'get_state_dict': title});
-        const config_modal = new bootstrap.Modal(`#${title}_config_dialog`);
-        config_modal.show();
+        openConfigDialog(title);
     });
   }
   
@@ -301,7 +259,7 @@ const stateListenerRegistry = {};
 function addTextStreamWidget(name, id, title, grid_options) {
  const history_id = `${id}_history`;
  const html = `
-   <div id="${history_id}" class="bg-medium-gray p-2 mb-2" style="font-family: monospace, monospace; font-size: 100%; overflow-y: scroll; flex-grow: 1;"</div>
+   <div id="${history_id}" class="bg-medium-gray p-2 mb-2" style="font-family: monospace, monospace; font-size: 100%; overflow-y: scroll; flex-grow: 1;"></div>
  `;
  
  // Clear old listeners if they exist
@@ -453,10 +411,7 @@ function addDatasetLoaderWidget(name, id, title, grid_options) {
   return widget;
 }
 
-// If you don't have a removeStateListener function, you can implement it like this
 function removeStateListener(name, listener) {
- // Implementation depends on how your addStateListener works
- // This is just an example
  if (typeof window.stateListeners === 'undefined') {
    window.stateListeners = {};
  }
@@ -557,11 +512,11 @@ function updateNanoDB(name, gallery_id, search_results) {
     contents += `
     <div class="image-container me-1" style="position: relative; display: inline-block; width: 75%; aspect-ratio: 1.47; color: white;">
       <img id="${imageId}"
-           src="${window.location.origin + '/' + result['metadata']['path']}" 
+           src="${escapeHTML(window.location.origin + '/' + result['metadata']['path'])}" 
            style="width: 100%; height: 100%; object-fit: contain;" 
            title="&quot;METADATA&quot; : ${escapeHTML(JSON.stringify(result['metadata'], null, 2))}"
-           data-path="${result['metadata']['path']}"
-           data-tag="${result['metadata']['tag'] || ''}">
+           data-path="${escapeHTML(result['metadata']['path'])}"
+           data-tag="${escapeHTML(result['metadata']['tag'] || '')}">
       <div class="ps-1 pe-1" 
            style="position: absolute; top: 0; right: 0; background-color: rgba(0,0,0,0.5); padding: 0.5em; font-size: 0.8em;">
         ${(search_results[n]['similarity'] * 100).toFixed(2)}%
@@ -713,8 +668,7 @@ function addNanoDBWidget(name, id, title, grid_options) {
       <label style="font-weight: bold; color: #eeeeee; margin: 0;">Results</label>
       <span id="${clear_all_id}" style="color: #ff6b6b; cursor: pointer; font-size: 0.8em; padding: 2px 8px; border: 1px solid #ff6b6b; border-radius: 4px;">Clear All</span>
     </div>
-    <div id="${gallery_id}" class="bg-medium-gray p-2" style="font-size: 100%; overflow-y: scroll; flex-grow: 1;"
-      ondrop="onFileDrop(event)" ondragover="onFileDrag(event)"></div>
+    <div id="${gallery_id}" class="bg-medium-gray p-2" style="font-size: 100%; overflow-y: scroll; flex-grow: 1;"></div>
   `;
 
   let widget = addGridWidget(id, title, html, null, Object.assign({w: 4, h: 10}, grid_options));
@@ -787,59 +741,12 @@ function addNanoDBWidget(name, id, title, grid_options) {
 }
 
 
-function addChatWidget(name, id, title, grid_options) {
-  const history_id = `${id}_history`;
-  const input_id = `${id}_input`;
-  const submit_id = `${id}_submit`;
-  
-  const html = `
-    <div id="${history_id}" class="bg-medium-gray p-2 mb-2" style="font-size: 100%; overflow-y: scroll; flex-grow: 1;" ondrop="onFileDrop(event)" ondragover="onFileDrag(event)"></div>
-    <div class="input-group">
-      <textarea id="${input_id}" class="form-control" rows="1" placeholder="Enter to send (Shift+Enter for newline) &nbsp;&nbsp;&nbsp; [Commands: &nbsp; /reset /refresh]"></textarea>
-      <span id="${submit_id}" class="input-group-text bg-light-gray bi bi-arrow-return-left" style="color: #eeeeee;"></span>
-    </div>
-  `;
-  
-  let widget = addGridWidget(id, title, html, null, Object.assign({w: 4, h: 14}, grid_options));
-
-  let onsubmit = function() {
-    const input = document.getElementById(input_id);
-    console.log('submitting chat message:', input.value);
-    msg = {};
-    msg[name] = {'input': input.value};
-    sendWebsocket(msg);
-    input.value = "";
-  }
-  
-  let onkeydown = function(event) {
-    // https://stackoverflow.com/a/49389811
-    if( event.which === 13 && !event.shiftKey ) {
-      if( !event.repeat )
-        onsubmit();
-      event.preventDefault(); // prevents the addition of a new line in the text field
-    }
-  }
-
-  document.getElementById(input_id).addEventListener('keydown', onkeydown);
-  document.getElementById(submit_id).addEventListener('click', onsubmit);
-
-  addOutputListener(name, 4, function(history) {
-    updateChatHistory(history_id, history);
-  });
-  
-  msg = {};
-  msg[name] = {'input': '/refresh'};
-  sendWebsocket(msg);
-
-  return widget;
-}
-
 function addChatWidget_no_input(name, id, title, grid_options) {
   const history_id = `${id}_history`;
 
   // Only retain the chat history display area
   const html = `
-    <div id="${history_id}" class="bg-medium-gray p-2 mb-2" style="font-size: 100%; overflow-y: scroll; flex-grow: 1;" ondrop="onFileDrop(event)" ondragover="onFileDrag(event)"></div>
+    <div id="${history_id}" class="bg-medium-gray p-2 mb-2" style="font-size: 100%; overflow-y: scroll; flex-grow: 1;"></div>
   `;
   
   // Add the widget to the grid layout with specified options
@@ -868,18 +775,15 @@ function addChatWidget_no_input_history3(name, id, title, grid_options, type) {
   let widget = addGridWidget(id, title, `<div id="${id}_chat_mount" class="d-flex flex-column flex-grow-1" style="min-height: 0;"></div>`,
                              null, Object.assign({w: 4, h: 14}, grid_options));
   const mount = document.getElementById(`${id}_chat_mount`);
-  const history_id = mountAgentLoopChat(mount, name, id, type);
-  const history_el = document.getElementById(history_id);
-  history_el.setAttribute('ondrop', 'onFileDrop(event)');
-  history_el.setAttribute('ondragover', 'onFileDrag(event)');
+  mountAgentLoopChat(mount, name, id, type);
   return widget;
 }
 
-function addSafetyReviewWidget(name, channel = 1, allowConversation = false) {
+function addSafetyReviewWidget(name, channel = 0, allowConversation = false) {
   // Called unconditionally from addPlugin() whenever a SafetyReview node exists on
   // the graph (see the call site there for why this must NOT be gated behind
   // addPluginGridWidget()'s layout_grid/double-click-only dispatch). Ensures the
-  // confirm dialog DOM exists and the OutputConfirmRequest (channel 1) listener is
+  // confirm dialog DOM exists and the OutputConfirmRequest (channel 0) listener is
   // subscribed - both guarded to be idempotent, safe to call more than once, and -
   // critically - each guarded INDEPENDENTLY of the other. A remove-then-re-add of
   // this node clears outputListeners[name] but does NOT remove the dialog's DOM
@@ -1208,9 +1112,9 @@ function addHubDialog(name, title) {
 
 
 function addWebVideoInWidget(name, id, title, grid_options) {
-  // 純本地攝影機預覽面板：只顯示 getUserMedia 抓到的畫面，不涉及任何網路串流邏輯。
-  // 這裡的 <video> 元素同時也是 audio.js captureAndSendCameraFrame() 擷取畫面的來源，
-  // 用 data-role 屬性讓 audio.js 找得到，不需要知道 plugin 實例名稱。
+  // Local camera preview only: shows what getUserMedia captured, no network streaming here.
+  // This <video> is also the source audio.js captureAndSendCameraFrame() grabs frames from;
+  // the data-role attribute lets audio.js find it without knowing the plugin's name.
   const video_id = `${id}_video`;
   const status_id = `${id}_status`;
   const html = `
@@ -1284,26 +1188,12 @@ function addImageInputWidget(name, id, title, grid_options) {
   return widget;
 }
 
-window.MJPEG_STREAMS = window.MJPEG_STREAMS || {};
-
 function addVideoOutputWidget(name, id, title, grid_options) {
-
-  if (window.MJPEG_STREAMS[name] && window.MJPEG_STREAMS[name].img) {
-    console.log(`Stopping previous MJPEG stream for name: ${name}`);
-    window.MJPEG_STREAMS[name].img.src = '';  // Stop the old MJPEG stream
-    delete window.MJPEG_STREAMS[name];        // clear record
-  }
-
   // Send WebSocket message to create MJPEG stream port
   const msg = {};
   msg[name] = { 'create_mjpeg_stream_port': name };
   sendWebsocket(msg);
 
-  // Port starts as placeholder; Python will send actual port via send_stats "mjpeg_port:XXXX"
-  let port = 10000;
-  const host = window.location.hostname;
-
-  const video_id = `${id}_video_player`;
   const select_id = `${id}_stream_select`;
   const mjpeg_id = `${id}_mjpeg_stream`;
   const error_id = `${id}_error`;
@@ -1317,10 +1207,6 @@ function addVideoOutputWidget(name, id, title, grid_options) {
         <button id="${id}_stop_btn" class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600" style="font-size:13px;">Stop</button>
       </div>
       <div id="${id}_media_container" style="flex:1; min-height:0; position:relative; background:#111; border-radius:6px; overflow:hidden; contain:layout paint;">
-        <video id="${video_id}" autoplay controls playsinline muted
-          style="display:none; width:100%; height:100%; object-fit:contain; position:absolute; top:0; left:0;">
-          Your browser does not support video
-        </video>
         <img id="${mjpeg_id}" src="" alt="MJPEG Video Stream"
           style="display:none; width:100%; height:100%; object-fit:contain; position:absolute; top:0; left:0;">
         <div id="${id}_status" style="display:flex; align-items:center; justify-content:center;
@@ -1334,7 +1220,6 @@ function addVideoOutputWidget(name, id, title, grid_options) {
 
   // Adding widgets to the grid
   let widget = addGridWidget(id, title, html, null, Object.assign({ w: 5, h: 5 }, grid_options));
-  let video = document.getElementById(video_id);
   let mjpegImg = document.getElementById(mjpeg_id);
   let stopBtn = document.getElementById(`${id}_stop_btn`);
   let streamSelect = document.getElementById(select_id);
@@ -1349,39 +1234,10 @@ function addVideoOutputWidget(name, id, title, grid_options) {
     statusDiv.style.display = (msg && msg.length > 0) ? 'flex' : 'none';
   }
 
-  // Check network connectivity by testing Google
-  async function checkNetworkConnectivity() {
-    try {
-      // Try to fetch Google favicon with 3 second timeout
-      const timeout = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Network timeout')), 3000)
-      );
-      
-      const fetchPromise = fetch('https://www.google.com/favicon.ico', { 
-        method: 'HEAD', 
-        mode: 'no-cors',
-        cache: 'no-cache'
-      });
-      
-      await Promise.race([fetchPromise, timeout]);
-      return true;
-    } catch (error) {
-      console.warn('Network connectivity check failed:', error);
-      return false;
-    }
-  }
-
-  // Show error message
-  function showError(message) {
-    errorDiv.textContent = message;
-    console.error(message);
-  }
-
   // WS JPEG: receives MESSAGE_VIDEO_FRAME binary messages from server.py
   // at ~20fps and displays them via mjpegImg. Avoids HTTP mixed-content issues.
   function playWsJpeg() {
     errorDiv.textContent = '';
-    video.style.display = 'none';
     mjpegImg.onload = null;
     mjpegImg.onerror = null;
     mjpegImg.src = '';
@@ -1400,17 +1256,6 @@ function addVideoOutputWidget(name, id, title, grid_options) {
     };
     setVideoSubscription(Object.keys(videoFrameListeners));   // websocket.js: only the outputs shown here
   }
-
-  // Listen for Python to report the actual MJPEG port via plugin parameter 'mjpeg_port'
-  addStateListener(name, function(state) {
-    if (state && state.mjpeg_port && state.mjpeg_port > 0) {
-      const newPort = parseInt(state.mjpeg_port, 10);
-      if (newPort !== port) {
-        port = newPort;
-        console.log(`VideoOutput: received actual MJPEG port ${port} from server`);
-      }
-    }
-  });
 
 
   // GridStack v10 uses pointer events (pointerdown) for drag detection.
@@ -1448,7 +1293,27 @@ function addVideoOutputWidget(name, id, title, grid_options) {
 }
 
 
-// what each settings field was last filled in with: OK sends only the fields that differ (changedFields)
+// Asks for the node's settings and opens the window when they are here: setStateDict() writes them into the same
+// fields, and a reply that landed after the window had opened silently put the operator's new value back.
+function openConfigDialog(name) {
+  const listeners = stateListeners[name] || (stateListeners[name] = []);
+  const showOnce = function(_state_dict) {
+    const idx = listeners.indexOf(showOnce);
+    if( idx !== -1 )
+      listeners.splice(idx, 1);
+    const config_modal = new bootstrap.Modal(`#${name}_config_dialog`);
+    config_modal.show();
+  };
+  listeners.push(showOnce);
+  sendWebsocket({'get_state_dict': name});
+}
+
+function inOpenDialog(field) {
+  const dialog = field.closest('.modal');
+  return dialog != null && dialog.classList.contains('show');
+}
+
+// what each settings field was last filled in with: OK sends only the fields that differ (dialogValues)
 const dialogShown = {};
 
 function setStateDict(state_dicts) {
@@ -1457,6 +1322,9 @@ function setStateDict(state_dicts) {
     for( state_name in state_dict ) {
       const id = document.getElementById(`${plugin_name}_config_${state_name}`);
       if( id != null ) {
+        // the server sends every node's settings to all pages when one opens: keep what is being typed here
+        if( id.id in dialogShown && id.value !== dialogShown[id.id] && inOpenDialog(id) )
+          continue;
         id.value = state_dict[state_name];
         dialogShown[id.id] = id.value;
         // A <select> with options (addPluginDialog's dropdown fields) gets replaced
@@ -1566,7 +1434,7 @@ function addPlugin(plugin) {
     
   const html = `
     <div style="position: absolute; top: 5px;">
-      ${truncate(plugin_title, 14)}
+      ${escapeHtml(truncate(plugin_title, 14))}
       <p id="${plugin_name}_node_stats" class="${stats_class}" style="font-family: monospace, monospace; font-size: 80%; white-space: pre-line"></p>
     </div>
   `;
@@ -1595,29 +1463,9 @@ function addPlugin(plugin) {
   const has_config_dialog = (Object.keys(plugin['parameters']).length > 0);
   
   $(`.${plugin_name}`).on('dblclick', function () {
-    //console.log(`double-click ${plugin_name}`);
     if( addPluginGridWidget(plugin_name, plugin['type'], plugin_title) == null ) {
-      if( has_config_dialog ) {
-        // get_state_dict's response lands asynchronously and setStateDict() (above)
-        // writes it straight into these same form fields to keep the dialog's
-        // display in sync with values changed elsewhere. Showing the modal
-        // immediately (the old behavior) let that write land AFTER the operator
-        // had already picked a new value but BEFORE they hit submit, silently
-        // reverting their pick back to the pre-edit value - a config change that
-        // visually appeared to work but never actually took effect. Wait for one
-        // response before showing the modal so there's nothing left to race.
-        const name = plugin['name'];
-        const listeners = stateListeners[name] || (stateListeners[name] = []);
-        const showOnce = function(_state_dict) {
-          const idx = listeners.indexOf(showOnce);
-          if( idx !== -1 )
-            listeners.splice(idx, 1);
-          const config_modal = new bootstrap.Modal(`#${name}_config_dialog`);
-          config_modal.show();
-        };
-        listeners.push(showOnce);
-        sendWebsocket({'get_state_dict': plugin_name});
-      }
+      if( has_config_dialog )
+        openConfigDialog(plugin_name);
     }
   });
   
@@ -1628,8 +1476,10 @@ function addPlugin(plugin) {
     // still finds and shows it without any changes to that shared logic.
     if( plugin['type'] === 'Tools_Hub' || plugin['type'] === 'Skills_Hub' )
       addHubDialog(plugin_name, plugin_title);
-    else
+    else {
       addPluginDialog(plugin_name, 'config', plugin_title, null, plugin['parameters']);
+      attachLoadTimeSection(plugin_name, plugin);   // read-only load-time values (param-guidance §5.4)
+    }
     // a vLLM node's settings also verify its model and manage the customer's own models (vllm_models.js)
     if( plugin['type'] === 'vLLM' )
       attachVllmModelsSection(plugin_name);
@@ -1723,7 +1573,7 @@ function addPluginGridWidget(name, type, title, grid_options) {
   // drawflow.addNode()/getNodesFromName()) ever gets constructed. Filtering it
   // out here the same way as other non-video types left `drawflow` permanently
   // undefined in camera view, so every subsequent plugin's addPlugin() call threw
-  // an uncaught TypeError and aborted the whole batch - ?view=camera rendered
+  // an uncaught TypeError and aborted the whole batch - ?view=sensor rendered
   // nothing but the navbar, on every preset (all of them wire a GraphEditor
   // global).
   //
@@ -1743,7 +1593,7 @@ function addPluginGridWidget(name, type, title, grid_options) {
   if( type === 'GraphEditor' )
     return addGraphEditor(name, id, grid_options);
 
-  // Dual-screen exhibition display (2026-09-19): ?view=camera only shows widgets
+  // Dual-screen exhibition display (2026-09-19): ?view=sensor only shows widgets
   // that render a live picture; ?view=pipeline shows everything else. No 'view'
   // param (viewMode === null) shows everything, exactly like today.
   if( viewMode === 'sensor' && !isSensorWidget(type) )
@@ -1756,8 +1606,6 @@ function addPluginGridWidget(name, type, title, grid_options) {
       return addTextInputWidget(name, id, title, grid_options);
     case 'TextStream':
       return addTextStreamWidget(name, id, title, grid_options);
-    case 'NanoLLM':
-      return addChatWidget(name, id, title, grid_options);
     case 'NanoLLM_ICL':
       return addChatWidget_no_input(name, id, title, grid_options);
     case 'vLLM':
@@ -1775,8 +1623,6 @@ function addPluginGridWidget(name, type, title, grid_options) {
       return addWebVideoInWidget(name, id, title, grid_options);
     case 'Image_Input':
       return addImageInputWidget(name, id, title, grid_options);
-    case 'NanoDB':
-      return addNanoDBWidget(name, id, title, grid_options);
     case 'NanoDB_Fashion':
       return addNanoDBWidget(name, id, title, grid_options);
     case 'TerminalPlugin':
@@ -2120,12 +1966,10 @@ function addGraphEditor(name, id, grid_options) {
   let editor = document.getElementById("drawflow");
 
   editor.addEventListener('mouseenter', (event) => {
-    //console.log('onmouseleave(drawflow) => disabling grid move/resize');
     grid.disable();
   });
 
   editor.addEventListener('mouseleave', (event) => {
-    //console.log('onmouseleave(drawflow) => enabling grid move/resize');
     grid.enable();
   });
 
@@ -2138,7 +1982,6 @@ function addGraphEditor(name, id, grid_options) {
   drawflow.on('connectionCreated', onNodeConnectionCreated);
   drawflow.on('connectionRemoved', onNodeConnectionRemoved);
 
-  //drawflow.on('contextmenu', onNodeContextMenu);
   document.body.appendChild(fromHTML(pluginContextMenu()));
 
   for( pluginName in pluginTypes ) {
@@ -2157,6 +2000,8 @@ function addGraphEditor(name, id, grid_options) {
           bootstrap.Modal.getOrCreateInstance(`#${plugin['name']}_init_dialog`).show();
           if( plugin['live_type_hints'] )
             refreshLiveOptions(plugin['name'], liveFields(plugin['init']['parameters']));
+          // this machine's recommendations (vLLM: per model) - param-guidance spec §5.3
+          loadParamGuide(`${plugin['name']}_init_dialog`, plugin['name']);
         });
       }
       else {
@@ -2185,7 +2030,6 @@ function addGraphEditor(name, id, grid_options) {
 
 function onNodeMoved(id) {
   const node = drawflow.getNodeFromId(id);
-  //console.log('node moved', id, node);
   sendWebsocket({
     'config_plugin': {
       'name': node['name'],
@@ -2235,47 +2079,6 @@ function onNodeConnectionRemoved(event) {
   });
 }
 
-/*function onNodeContextMenu(event) {
-  if( event.target.className != "drawflow" ) {
-    console.log(`ignoring contextmenu event from '${event.srcElement.className}'`);
-    return;
-  }
-  
-  // return native menu if pressing control
-  if( event.ctrlKey ) 
-    return;
-                
-  console.log('onNodeContextMenu', event);
-  //addNodeContextMenu(event.clientX, event.clientY);
-  
-  //$('#contextMenu').show().css({position: "absolute", left: event.clientX, top: event.clientY});
-  //openContextMenu('#contextMenu', event);
-  
-  return false;
-}*/
-
-function addNodeContextMenu(x, y) {
-  let html = `
-    <ul class="dropdown-menu" id="node_context_menu" style="position: absolute; left: 0; top: 0;">
-      <li><a class="dropdown-item">ABC</a></li>
-    </ul>
-  `;
-   
-  html = `
-    <ul id="node_context_menu" style="position: absolute; left: ${x}; top: ${y};">
-      <li><a>ABC</a></li>
-    </ul>
-  `;
-  
-  //html = `<p style="position: absolute; left: 100; top: 100;">ABC123</p>`;
-   
-  let contextMenu = fromHTML(html);
-  //document.getElementById("drawflow").appendChild(contextMenu);
-  document.body.appendChild(contextMenu);
-  console.log('opening node editor context menu', contextMenu);
-  return contextMenu;
-}
-
 function addDialog(id, title, html, xl, onsubmit, oncancel) {
   // Replace, not duplicate: removePlugins() never cleans up a plugin's config dialog
   // (only outputListeners/stateListeners/videoFrameListeners), so remove+re-add of the
@@ -2290,7 +2093,7 @@ function addDialog(id, title, html, xl, onsubmit, oncancel) {
       <div class="modal-dialog ${xl ? 'modal-xl' : ''}">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title" id="${id}_label">${title}</h5>
+            <h5 class="modal-title" id="${id}_label">${escapeHtml(title)}</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="color: #eeeeee;"></button>
           </div>
           <div class="modal-body">
@@ -2376,7 +2179,10 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
 
     if( 'help' in param )
       help = `<div id="${id}_help" class="form-text">${escapeHtml(param['help'])}</div>`;
-    
+
+    // unit and range next to the field, (i) details, recommendation hint (param-guidance spec §5.4)
+    help = paramGuideHtml(id, param) + help;
+
     if( param['type'] == 'boolean' ) {
       param['options'] = [true, false]
     }
@@ -2411,20 +2217,8 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
                                      (has_suggestions && param['add_dialog']) ? param['add_dialog']['label'] : null);
       input_html += `</select>\n`;
     }
-    /*else if( 'suggestions' in param ) {
-      const list_id = `${id}_list`;
-      var input_html = `<input id="${id}" type="${type}" class="form-control" list="${list_id}"/>`;
-      
-      input_html += `<datalist id="${list_id}">`;
-      
-      for( i in param['suggestions'] ) {
-        input_html += `<option>${param['suggestions'][i]}</option>`;
-      }
-      
-      input_html += `</datalist>`; 
-    }*/
     else if( 'multiline' in param ) {
-      var input_html = `<textarea id="${id}" class="form-control" aria-describedby="${id}_help" rows=${param['multiline']}>${value}</textarea>`;
+      var input_html = `<textarea id="${id}" class="form-control" aria-describedby="${id}_help" rows=${param['multiline']}>${escapeHtml(value)}</textarea>`;
     }
     else if( 'color' in param ) {
       var input_html = `<input id="${id}" type="color" class="form-control" aria-describedby="${id}_help" ${value_html}/>`;
@@ -2438,9 +2232,12 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
       var input_html = `<input id="${id}" type="${type}" class="form-control" aria-describedby="${id}_help" ${value_html}>`;
     }
 
+    const info_html = param['details'] ?
+      `<button type="button" class="param-info-btn" id="${id}_info" title="What this setting does" aria-expanded="false">&#9432;</button>` : '';
+
     html += `
       <div class="mb-3">
-        <label for="${id}" class="form-label">${param['display_name']}</label>
+        <label for="${id}" class="form-label">${escapeHtml(param['display_name'])}</label>${info_html}
         ${input_html}
         ${help}
       </div>
@@ -2452,33 +2249,24 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
   html += `</div></div></div>`;
   
   let onsubmit = function() {
-    //console.log(`onsubmit(${plugin_name})`);
-    let args = {};
     let current = {}, shown = {};
 
     for( param_name in parameters ) {
       if( parameters[param_name]['hidden'] )
         continue;
       const field_id = `${plugin_name}_${stage}_${param_name}`;
-      const value = document.getElementById(field_id).value;
-      if( value != undefined && value.length > 0 ) { // input.value are always strings
+      const value = document.getElementById(field_id).value; // input.value are always strings
+      if( value != undefined ) {
         current[param_name] = value;
         if( field_id in dialogShown )
           shown[param_name] = dialogShown[field_id];
       }
     }
 
-    // settings of a running plugin: only what the operator changed (2026-12-01: every field went
-    // out again, so a prompt edit also re-set the model, the camera and the rest)
-    const send = (stage == 'init') ? current : changedFields(current, shown);
-
-    for( param_name in send ) {
-      let value = send[param_name];
-      const type = parameters[param_name]['type'];
-      if( type == 'integer' || type == 'number' )
-        value = Number(value);
-      args[param_name] = value;
-    }
+    const {args, refused} = dialogValues(stage, parameters, current, shown);
+    if( refused.length > 0 )
+      addAlert({'id': `empty-${plugin_name}`, 'time': new Date().toLocaleTimeString(), 'level': 'warning', 'category': '', 'timeout': 8000,
+                'message': escapeHtml(`${plugin_name}: ${refused.join(', ')} cannot be empty, the old value is kept`)});
 
     console.log(`${stage}Plugin(${plugin_name}) =>`);
     console.log(args);
@@ -2510,7 +2298,198 @@ function addPluginDialog(plugin_name, stage, title, description, parameters, max
   for( const add_id in add_dialogs )
     bindAddOption(add_id, add_dialogs[add_id], dialog_id);
 
+  bindParamGuide(dialog_id, plugin_name, stage, parameters);
+
   return dialog_id;
+}
+
+// ---- parameter guidance (docs/superpowers/specs/2026-12-16-param-guidance-design.md §5.4) ----
+// The hints only inform: Okay is never blocked. Rules live in param_guide_logic.js (node tests).
+var dialogGuides = {};   // dialog id -> {plugin_name, stage, parameters, recs, machine}
+
+function paramGuideHtml(id, param) {
+  if( !param['details'] && !param['unit'] && !param['range'] )
+    return '';   // a parameter without guidance (custom plugins) looks as it always did
+  const meta = metaParts(param).map(x => escapeHtml(x)).join(' &middot; ');
+  return `<div id="${id}_meta" class="param-meta">${meta}</div>` +
+         `<div id="${id}_hint" class="param-hint"></div>` +
+         (param['details'] ? `<div id="${id}_details" class="param-details" hidden>${escapeHtml(param['details'])}` +
+                             `<div id="${id}_reason" class="param-reason"></div></div>` : '');
+}
+
+function paramFieldValues(guide) {
+  const values = {}, types = {};
+  for( const name in guide.parameters ) {
+    if( guide.parameters[name]['hidden'] )
+      continue;
+    const el = document.getElementById(`${guide.plugin_name}_${guide.stage}_${name}`);
+    if( el ) {
+      values[name] = el.value;
+      types[name] = guide.parameters[name]['type'];
+    }
+  }
+  return {values, types};
+}
+
+function refreshParamHints(dialog_id) {
+  const guide = dialogGuides[dialog_id];
+  if( !guide || !document.getElementById(dialog_id) )
+    return;
+  const {values, types} = paramFieldValues(guide);
+  const ranges = guide.recs ? guide.recs.ranges : undefined;
+  const active = activeRecommendations(guide.recs, values, guide.parameters);
+  for( const name in values ) {
+    const param = guide.parameters[name];
+    const id = `${guide.plugin_name}_${guide.stage}_${name}`;
+    const hintEl = document.getElementById(`${id}_hint`);
+    if( !hintEl )
+      continue;
+    const bounds = rangeBounds(name, {min: param['min'], max: param['max']}, ranges);
+    const hint = hintFor(name, active[name] || null, values[name], types[name],
+                         {...bounds, range: rangeText(name, param['range'], ranges)});
+    hintEl.textContent = hint.text;
+    hintEl.className = 'param-hint' + (hint.level ? ` text-${hint.level}` : '');
+    const meta = document.getElementById(`${id}_meta`);
+    if( meta )
+      meta.textContent = metaParts({...param, range: rangeText(name, param['range'], ranges)}).join(' · ');
+    const reason = document.getElementById(`${id}_reason`);
+    if( reason )
+      reason.textContent = (active[name] && active[name].reason) ? `Recommended because: ${active[name].reason}` : '';
+  }
+  const apply = document.getElementById(`${dialog_id}_apply`);
+  if( apply )
+    apply.hidden = (guide.stage != 'init') || applyList(guide.recs, values, types, guide.parameters).length == 0;
+}
+
+function bindParamGuide(dialog_id, plugin_name, stage, parameters) {
+  dialogGuides[dialog_id] = {plugin_name, stage, parameters, recs: null, machine: null};
+  const dialog = document.getElementById(dialog_id);
+  if( !dialog )
+    return;
+  // a settings dialog's fields are rewritten by setStateDict() without change events: recompute on every open
+  $(dialog).on('show.bs.modal', () => refreshParamHints(dialog_id));
+  if( stage == 'init' && !document.getElementById(`${dialog_id}_apply`) ) {
+    const apply = document.createElement('button');
+    apply.id = `${dialog_id}_apply`;
+    apply.type = 'button';
+    apply.className = 'btn btn-outline-warning me-auto';
+    apply.hidden = true;
+    apply.textContent = 'Apply recommended';
+    document.getElementById(`${dialog_id}_cancel`)?.before(apply);
+    $(`#${dialog_id}_apply`).on('click', () => {
+      const guide = dialogGuides[dialog_id];
+      const {values, types} = paramFieldValues(guide);
+      for( const {param, value} of applyList(guide.recs, values, types, guide.parameters) )
+        $(`#${plugin_name}_${stage}_${param}`).val(String(value)).trigger('change');
+      refreshParamHints(dialog_id);
+    });
+  }
+  for( const name in parameters ) {
+    const id = `${plugin_name}_${stage}_${name}`;
+    $(`#${id}`).on('change input', () => refreshParamHints(dialog_id));
+    $(`#${id}_info`).on('click', (event) => {
+      const details = document.getElementById(`${id}_details`);
+      if( !details )
+        return;
+      details.hidden = !details.hidden;
+      event.currentTarget.setAttribute('aria-expanded', String(!details.hidden));
+    });
+  }
+  refreshParamHints(dialog_id);
+}
+
+// Read this machine's recommendations for a dialog that is opening (the add dialog of any type; a settings
+// dialog's load-time section, Task 8). A failed read leaves the dialog as it was, without recommendations.
+async function loadParamGuide(dialog_id, type) {
+  const reply = await fetchTypeHints(type);
+  const guide = dialogGuides[dialog_id];
+  if( !reply || !guide )
+    return;
+  guide.recs = reply.recommendations || null;
+  guide.machine = reply.machine || null;
+  refreshParamHints(dialog_id);
+}
+
+// The settings dialog's Load-time settings: what the node was built with, read only (changing one needs the
+// node added again). Built with the DOM API: the values come from presets.
+function attachLoadTimeSection(plugin_name, plugin) {
+  const typeInfo = pluginTypes && pluginTypes[plugin['type']];
+  const init = (typeInfo && typeInfo['init']) ? typeInfo['init']['parameters'] : {};
+  const rows = loadTimeRows(init, plugin['load_time_values']);
+  const body = document.querySelector(`#${CSS.escape(plugin_name)}_config_dialog .modal-body`);
+  if( !body || rows.length == 0 )
+    return;
+  body.querySelector('.load-time-section')?.remove();
+
+  const section = document.createElement('div');
+  section.className = 'load-time-section';
+  const title = document.createElement('h6');
+  title.textContent = 'Load-time settings';
+  const note = document.createElement('div');
+  note.className = 'param-meta mb-2';
+  note.textContent = 'Remove and add the node again to change.';
+  section.append(document.createElement('hr'), title, note);
+
+  const values = {}, types = {};
+  for( const row of rows ) {
+    const param = init[row.param] || {};
+    values[row.param] = (row.value === null || row.value === undefined) ? '' : String(row.value);
+    types[row.param] = param['type'];
+    const wrap = document.createElement('div');
+    wrap.className = 'mb-2';
+    const label = document.createElement('label');
+    label.className = 'form-label';
+    label.textContent = row.display;
+    wrap.append(label);
+    // a text block, not a disabled <input>: the dark theme draws disabled inputs' text almost invisible
+    const input = document.createElement('div');
+    input.className = 'load-time-value';
+    const shown = (typeof row.value === 'object' && row.value !== null) ? JSON.stringify(row.value) : values[row.param];
+    input.textContent = shown === '' ? '(empty)' : shown;
+    if( row.isDefault || row.note ) {
+      const mark = document.createElement('span');
+      mark.className = 'load-time-default';
+      mark.textContent = row.isDefault ? ' (default)' : ` (${row.note})`;
+      input.append(mark);
+    }
+    const meta = document.createElement('div');
+    meta.className = 'param-meta';
+    meta.textContent = [param['unit'], param['range']].filter(x => x).join(' · ');
+    const hint = document.createElement('div');
+    hint.className = 'param-hint';
+    hint.dataset.param = row.param;
+    wrap.append(input, meta, hint);
+    if( param['details'] ) {
+      const details = document.createElement('div');
+      details.className = 'param-details';
+      details.hidden = true;
+      details.textContent = param['details'];
+      const info = document.createElement('button');
+      info.type = 'button';
+      info.className = 'param-info-btn';
+      info.title = 'What this setting does';
+      info.textContent = 'ⓘ';
+      info.addEventListener('click', () => { details.hidden = !details.hidden; });
+      label.after(info);
+      wrap.append(details);
+    }
+    section.append(wrap);
+  }
+  body.append(section);
+
+  cachedTypeHints(plugin['type']).then(reply => {
+    const recs = reply ? reply.recommendations : null;
+    const active = activeRecommendations(recs, values, init);
+    for( const el of section.querySelectorAll('.param-hint') ) {
+      const name = el.dataset.param, param = init[name] || {};
+      const ranges = recs ? recs.ranges : undefined;
+      const h = hintFor(name, active[name] || null, values[name], types[name],
+                        {...rangeBounds(name, {min: param['min'], max: param['max']}, ranges),
+                         range: rangeText(name, param['range'], ranges)});
+      el.textContent = h.text;
+      el.className = 'param-hint' + (h.level ? ` text-${h.level}` : '');
+    }
+  });
 }
 
 // A select with an add window: choosing its last entry ("+ Add ...") keeps the current choice and opens a
@@ -2575,40 +2554,6 @@ function openAddOptionWindow(cfg, dialogId, onAdd) {
   });
   setTimeout(() => input.focus(), 0);
 }
-
-function fitGridWidgetContents(el) {
-  //let width = parseInt(el.getAttribute('gs-w')) || 0;
-  //let height = parseInt(el.getAttribute('gs-h')) || 0;
-  //console.log('grid widget resize', width, height, el.offsetWidth, el.offsetHeight);
-  //let card_title = el.querySelector('.card-title');
-  //console.log('grid widget resize', card_title, card_title.offsetHeight);
-  //el.querySelector('.collapse').style.height = `${el.offsetHeight - card_title.offsetHeight - 50}px`;
-  console.log('grid widget resize', el.offsetWidth, el.offsetHeight);
-  
-  let grid_rect = el.getBoundingClientRect();
-
-  let card = el.querySelector('.card-body');
-  let card_rect = card.getBoundingClientRect();
-  
-  let card_inner = el.querySelector('.collapse');
-  let card_inner_rect = card_inner.getBoundingClientRect();
-  
-  console.log(`grid widget rect height=${grid_rect.height}  bottom=${grid_rect.bottom}`);
-  console.log(`card widget rect height=${card_rect.height}  bottom=${card_rect.bottom}`);
-  console.log(`card inner rect height=${card_inner_rect.height}  bottom=${card_inner_rect.bottom}`);
-  
-  //if( card_inner_rect.bottom > card_rect.bottom ) {
-    //card_inner.style.height = `${card_inner_rect.height - (card_inner_rect.bottom - card_rect.bottom)}px`;
-    //console.log('set height', card_inner.style.height);
-  //}
-  /*if( card_rect.height > grid_rect.height ) {
-    //card.style.height = `${grid_rect.height}px`;
-    card_inner.style.height = `${card_inner.offsetHeight - (card_rect.height - grid_rect.height)}px`;
-  }*/
-  //card.style.height = `${el.offsetHeight}px`;
-  //el.querySelector('.collapse').style.height = `${el.offsetHeight-150}px`;
-}
-
 
 /**
  * https://stackoverflow.com/a/35385518

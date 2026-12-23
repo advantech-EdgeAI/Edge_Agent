@@ -1,4 +1,4 @@
-// ObjectTracker panel (docs/superpowers/specs/2026-10-01-object-tracker-design.md §5).
+// Object tracking panel of Tools_Hub's tracking tools (docs/superpowers/specs/2026-10-01-object-tracker-design.md §5).
 // Pure functions first (tested with node: tests/js/object_tracker.test.js), browser code after.
 
 function trackerRows(state) {

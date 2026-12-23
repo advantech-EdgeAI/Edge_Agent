@@ -7,7 +7,7 @@
 
 一般偵測 preset（`AutoPrompt_ICL` → `vLLM` → 警報）只能回答「有沒有」，**不能持續框住特定的人或物品**。這類需求走 harness：使用者用對話下指令，`AgentLoop` 呼叫 `Tools_Hub` 的追蹤工具：
 
-- `start_tracking()`：用名稱追蹤（人、常見物品），加 `matching` 描述特徵（例如 `objects="person", matching="wearing a hat"`），只框符合描述的。
+- `start_tracking()`：用名稱追蹤（人、常見物品），加 `matching` 描述特徵（例如 `start_tracking(objects="person", matching="wearing a hat")`），只框符合描述的。
 - `track_object_in_frame()`：叫不出名字的東西，在畫面上框一次，追蹤器跟著它的外觀。
 - `get_tracked_objects()`、`stop_tracking()`：查詢、停止。
 
@@ -24,7 +24,7 @@ VideoSource.0    → camera1.0       （camera1 是 FrameCache，工具用這個
 VideoSource.0    → VideoOutput.0   （追蹤框由網頁畫在這個畫面上）
 ```
 
-範例 preset：`presets/Harness-Chat-Vision-USB_Qwen3.8-27B-NVFP4.json`（USB 相機，文字對話）、`presets/Harness-Chat-Vision-Voice-USB_Qwen3.8-27B-NVFP4.json`（加語音）。
+範例 preset：`presets/Harness-Chat-Vision-USB.json`（USB 相機，文字對話）、`presets/Harness-Chat-Vision-Voice-USB.json`（加語音）。
 
 ## 要改的參數
 

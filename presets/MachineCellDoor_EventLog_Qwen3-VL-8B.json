@@ -223,7 +223,7 @@
         "system_prompt": "You are a helpful and friendly AI assistant.",
         "name": "vLLM",
         "model": "Qwen/Qwen3-VL-8B-Instruct-FP8",
-        "gpu_memory_utilization": 0.3,
+        "gpu_memory_gb": 38.4,
         "max_model_len": 8192,
         "video_mode": "mp4",
         "video_fps": 8,

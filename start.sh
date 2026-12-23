@@ -57,6 +57,7 @@ echo "=== [1/4] Checking SSD mount status ==="
 # whose data disk isn't at /ssd) must skip this instead of failing outright.
 if awk '$2 == "/ssd" { found=1 } END { exit !found }' /etc/fstab 2>/dev/null; then
     if ! mount | grep -q " /ssd "; then
+        echo "  (this /ssd step is deprecated and will be removed in 5.0.0: let /etc/fstab mount the disk at boot)"
         echo "SSD not mounted, mounting..."
         sudo mount /ssd
         echo "SSD mounted"
@@ -68,14 +69,15 @@ else
 fi
 
 echo "=== [2/4] Verifying Docker can see its images ==="
-# Docker's data-root and containerd's root both live on /ssd. If either
-# service started before /ssd finished mounting at boot, it initializes
+# On a machine whose Docker data-root and containerd root are on that mounted disk (Thor's were, on /ssd,
+# until 2026-11-12), a service that started before the disk finished mounting at boot initializes
 # against an empty directory and never picks up the real data underneath
 # once the mount lands - "SSD already mounted" above is then a false
 # all-clear. Detect that directly (no images visible) rather than only
 # inferring it from the mount check, and restart both to force a re-read.
 if [ -z "$(docker images -q 2>/dev/null)" ]; then
     echo "Docker sees no images (it likely started before /ssd was mounted) - restarting containerd + Docker..."
+    echo "  (this restart step is deprecated and will be removed in 5.0.0, with the /ssd step above)"
     sudo systemctl restart containerd
     sleep 5
     sudo systemctl restart docker
@@ -93,8 +95,8 @@ fi
 
 echo "=== [3/4] Verifying Docker image exists ==="
 # The code is volume-mounted, so the image only brings the runtime. edge_agent_jp7:latest is the
-# Thor/Orin image (Docker Hub ispsae/nano_llm:4.0.0-jp7, sm_87 + sm_110, vLLM 0.27.1,
-# 2026-11-07): the same tag on both machines.
+# Thor/Orin image (4.3.0: Docker Hub ispsae/nano_llm:4.3.0-jp7, vLLM 0.35 development build + torch 2.14,
+# sm_87 + sm_110): the same tag on both machines.
 IMAGE_TAG="edge_agent_jp7:latest"
 CONTAINER_NAME="edge_agent_run"
 # EDGE_AGENT_IMAGE=<repo:tag> runs another image with the same settings (e.g. one being verified)
@@ -115,8 +117,8 @@ done
 docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
 
 # The Thor image bakes in OPENBLAS_CORETYPE=NEOVERSEV2, which makes OpenBLAS use SVE; Orin's
-# Cortex-A78AE has no SVE, so `import numpy` dies with "Illegal instruction" there. latest_orin
-# already sets NEOVERSEN1; passing it here as well keeps an older Orin image working.
+# Cortex-A78AE has no SVE, so `import numpy` dies with "Illegal instruction" there. Passing NEOVERSEN1
+# here keeps any image working on Orin.
 # Thor keeps the image's setting.
 CPU_ARGS=()
 if ! grep -qw sve /proc/cpuinfo; then
@@ -128,37 +130,66 @@ fi
 LOAD_ARGS=()
 [ -n "$EDGE_AGENT_LOAD" ] && LOAD_ARGS=(--env EDGE_AGENT_LOAD="$EDGE_AGENT_LOAD")
 
-# This machine's own HTTPS certificate (server.cert.pem / server.key.pem in certs/) instead of the one in
-# the image, whose private key every copy of the public image shares.
+# How many days event clips, metrics and logs are kept (nano_llm/retention.py); 0 keeps everything.
+KEEP_ARGS=()
+for name in EDGE_AGENT_KEEP_EVENTS_DAYS EDGE_AGENT_KEEP_METRICS_DAYS EDGE_AGENT_KEEP_LOGS_DAYS; do
+    if [ -n "${!name}" ]; then KEEP_ARGS+=(--env "$name=${!name}"); fi
+done
+
+# This machine's own HTTPS certificate (server.cert.pem / server.key.pem in certs/), made on the first start.
+# (Images before 4.3.0 also carried one, whose private key every copy of the public image shared.)
 CERT_DIR="${EDGE_AGENT_CERT_DIR:-$SCRIPT_DIR/certs}"
-# Models copied to the internal disk (2026-11-08: Thor's data/ is on a USB SSD, 416 MB/s direct reads;
-# the NVMe reads 784 MB/s): each EDGE_AGENT_FAST_MODELS/models--<org>--<name> (a whole HuggingFace cache
+# For a data/ on a slow disk, models copied to a faster one (2026-11-08: a USB SSD read 416 MB/s, Thor's
+# NVMe 784 MB/s; Thor's data/ has been on the NVMe since 2026-11-12): each
+# EDGE_AGENT_FAST_MODELS/models--<org>--<name> (a whole HuggingFace cache
 # entry, copied with cp -a) is mounted over data/'s copy. No folder or nothing in it: nothing changes.
 FAST_MODELS=${EDGE_AGENT_FAST_MODELS:-$HOME/edge-agent-models}
 FAST_ARGS=()
 for d in "$FAST_MODELS"/models--*; do
     [ -d "$d" ] && FAST_ARGS+=(-v "$d:/data/models/huggingface/$(basename "$d"):ro")
 done
-[ ${#FAST_ARGS[@]} -gt 0 ] && echo "  models from the internal disk: $(( ${#FAST_ARGS[@]} / 2 )) ($FAST_MODELS)"
+if [ ${#FAST_ARGS[@]} -gt 0 ]; then
+    echo "  models from the internal disk: $(( ${#FAST_ARGS[@]} / 2 )) ($FAST_MODELS)"
+    echo "  $FAST_MODELS (EDGE_AGENT_FAST_MODELS) is deprecated and will be removed in 5.0.0: keep data/ on the fast disk instead"
+fi
 
 # 4.0.2: on the first start this machine makes its own self-signed certificate (kept for later starts, so
-# the browser keeps its exception). Without openssl, or if it fails, the image's certificate is used.
+# the browser keeps its exception). 4.3.0: the image no longer carries a fallback certificate (its key was the
+# same on every public install): without openssl here, the image's openssl makes it; if both fail, stop.
 if [ ! -f "$CERT_DIR/server.cert.pem" ] || [ ! -f "$CERT_DIR/server.key.pem" ]; then
     CERT_SAN="DNS:localhost,IP:127.0.0.1"
     [[ "$(hostname)" =~ ^[A-Za-z0-9.-]+$ ]] && CERT_SAN="$CERT_SAN,DNS:$(hostname)"
     for ip in $(hostname -I 2>/dev/null); do
         [[ "$ip" =~ ^[0-9.]+$ ]] && CERT_SAN="$CERT_SAN,IP:$ip"
     done
-    if mkdir -p "$CERT_DIR" 2>/dev/null && (umask 077; openssl req -x509 -newkey ec \
-            -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj "/CN=Edge Agent $(hostname)" \
-            -addext "subjectAltName=$CERT_SAN" -addext "extendedKeyUsage=serverAuth" \
-            -keyout "$CERT_DIR/server.key.pem.tmp" -out "$CERT_DIR/server.cert.pem.tmp") >/dev/null 2>&1; then
+    CERT_REQ=(req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650
+              -subj "/CN=Edge Agent $(hostname)" -addext "subjectAltName=$CERT_SAN" -addext "extendedKeyUsage=serverAuth")
+    CERT_MADE=""
+    if ! mkdir -p "$CERT_DIR" 2>/dev/null; then
+        echo "ERROR: could not create the folder $CERT_DIR for this machine's HTTPS certificate."
+        echo "       Check that its parent folder exists and that $(id -un) can write there, or set"
+        echo "       EDGE_AGENT_CERT_DIR to another folder, then run this script again."
+        exit 1
+    fi
+    if (umask 077; openssl "${CERT_REQ[@]}" -keyout "$CERT_DIR/server.key.pem.tmp" \
+            -out "$CERT_DIR/server.cert.pem.tmp") >/dev/null 2>&1; then
+        CERT_MADE="openssl on this machine"
+    elif docker run --rm --runtime runc --network none --user "$(id -u):$(id -g)" -v "$CERT_DIR:/out" \
+            --entrypoint openssl "$IMAGE_TAG" "${CERT_REQ[@]}" -keyout /out/server.key.pem.tmp \
+            -out /out/server.cert.pem.tmp >/dev/null 2>&1 \
+            && [ -f "$CERT_DIR/server.key.pem.tmp" ] && [ -f "$CERT_DIR/server.cert.pem.tmp" ]; then
+        CERT_MADE="openssl in the image"
+    fi
+    if [ -n "$CERT_MADE" ]; then
+        chmod 600 "$CERT_DIR/server.key.pem.tmp"
         mv "$CERT_DIR/server.key.pem.tmp" "$CERT_DIR/server.key.pem"
         mv "$CERT_DIR/server.cert.pem.tmp" "$CERT_DIR/server.cert.pem"
-        echo "  created this machine's HTTPS certificate: $CERT_DIR"
+        echo "  created this machine's HTTPS certificate ($CERT_MADE): $CERT_DIR"
     else
         rm -f "$CERT_DIR/server.key.pem.tmp" "$CERT_DIR/server.cert.pem.tmp" 2>/dev/null
-        echo "  WARNING: could not create a certificate in $CERT_DIR (is openssl installed?); using the image's certificate"
+        echo "ERROR: could not create an HTTPS certificate in $CERT_DIR: openssl failed on this machine and in the"
+        echo "       $IMAGE_TAG image. Install it (sudo apt install openssl) and run this script again."
+        exit 1
     fi
 fi
 
@@ -182,7 +213,7 @@ if [ ! -f "$SCRIPT_DIR/data/DATA_MANIFEST.txt" ]; then
     done
 fi
 
-# nanoowl/data/ is git-ignored, so a fresh clone has no such folder and trtexec cannot write the
+# The public release has no nanoowl/data/ (the engines are git-ignored), so on a fresh install trtexec cannot write the
 # OwlV2 TensorRT engine there on first use (MIC-741 fresh install, 2026-11-20).
 mkdir -p "$SCRIPT_DIR/nanoowl/data"
 
@@ -225,10 +256,13 @@ docker run \
   "${CPU_ARGS[@]}" \
   "${HF_ARGS[@]}" \
   "${LOAD_ARGS[@]}" \
+  "${KEEP_ARGS[@]}" \
   "${CERT_ARGS[@]}" \
   --env EDGE_AGENT_VLLM_LOAD_WATCHDOG_SEC=1800 \
   --env PYTHONUTF8=1 \
   --env VLLM_NO_USAGE_STATS=1 --env DO_NOT_TRACK=1 --env ORT_DISABLE_TELEMETRY=1 --env HF_HUB_DISABLE_TELEMETRY=1 \
+  --env YOLO_OFFLINE=1 \
+  --env USE_HUB_KERNELS=NO \
   --env HF_HUB_DISABLE_PROGRESS_BARS=1 \
   --privileged \
   --ulimit core=0 \
@@ -246,6 +280,7 @@ echo "=========================================="
 echo "  Edge Agent started successfully!"
 echo "  Wait about 20 seconds, then open your browser at"
 echo "  https://$(hostname -I | awk '{print $1}'):8050"
+echo "  (if port 8050 was still taken, the log says \"using 8052\": use :8052)"
 echo "=========================================="
 echo ""
 echo "View logs: docker logs -f $CONTAINER_NAME"

@@ -12,6 +12,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+#
+# Changed by Advantech Co., Ltd. from NVIDIA-AI-IOT/nanoowl: OWLv2 (Owlv2ForObjectDetection,
+# google/owlv2-base-patch16-ensemble) in place of OWL-ViT, trtexec at /usr/bin when the image has it there,
+# predict()'s threshold a single float, logging imported.
 
 
 import torch
@@ -22,8 +26,6 @@ import tempfile
 import os
 import logging
 from torchvision.ops import roi_align
-# from transformers.models.owlvit.modeling_owlvit import OwlViTForObjectDetection
-# from transformers.models.owlvit.processing_owlvit import OwlViTProcessor
 from dataclasses import dataclass
 from typing import List, Optional, Union, Tuple
 from .image_preprocessor import ImagePreprocessor
@@ -157,12 +159,7 @@ class OwlPredictor(torch.nn.Module):
 
         self.image_size = _owl_get_image_size(model_name)
         self.device = device
-        # self.model = OwlViTForObjectDetection.from_pretrained(model_name).to(self.device).eval() #v1
-        # self.processor = OwlViTProcessor.from_pretrained(model_name) #v1
-        #from nano_llm import Plugin
-        #Plugin.print_memory_usage()
         self.model = Owlv2ForObjectDetection.from_pretrained(model_name).to(self.device).eval()
-        #Plugin.print_memory_usage()
         self.processor = Owlv2Processor.from_pretrained(model_name)
         self.patch_size = _owl_get_patch_size(model_name)
         self.num_patches_per_side = self.image_size // self.patch_size
@@ -193,19 +190,15 @@ class OwlPredictor(torch.nn.Module):
         text_input = self.processor(text=text, return_tensors="pt")
         input_ids = text_input['input_ids'].to(self.device)
         attention_mask = text_input['attention_mask'].to(self.device)
-        #text_outputs = self.model.owlvit.text_model(input_ids, attention_mask) #v1
         text_outputs = self.model.owlv2.text_model(input_ids, attention_mask)
         text_embeds = text_outputs[1]
-        #text_embeds = self.model.owlvit.text_projection(text_embeds) #v1
         text_embeds = self.model.owlv2.text_projection(text_embeds)
         return OwlEncodeTextOutput(text_embeds=text_embeds)
 
     def encode_image_torch(self, image: torch.Tensor) -> OwlEncodeImageOutput:
         
-        #vision_outputs = self.model.owlvit.vision_model(image) #v1
         vision_outputs = self.model.owlv2.vision_model(image)
         last_hidden_state = vision_outputs[0]
-        #image_embeds = self.model.owlvit.vision_model.post_layernorm(last_hidden_state) #v1
         image_embeds = self.model.owlv2.vision_model.post_layernorm(last_hidden_state)
         class_token_out = image_embeds[:, :1, :]
         image_embeds = image_embeds[:, 1:, :] * class_token_out
@@ -283,37 +276,6 @@ class OwlPredictor(torch.nn.Module):
         output.pred_boxes = pred_boxes
         return output
 
-    # def decode(self, 
-    #         image_output: OwlEncodeImageOutput, 
-    #         text_output: OwlEncodeTextOutput,
-    #         threshold: float = 0.1
-    #     ) -> OwlDecodeOutput: #v1
-
-    #     num_input_images = image_output.image_class_embeds.shape[0]
-
-    #     image_class_embeds = image_output.image_class_embeds
-    #     image_class_embeds = image_class_embeds / (torch.linalg.norm(image_class_embeds, dim=-1, keepdim=True) + 1e-6)
-    #     query_embeds = text_output.text_embeds
-    #     query_embeds = query_embeds / (torch.linalg.norm(query_embeds, dim=-1, keepdim=True) + 1e-6)
-    #     logits = torch.einsum("...pd,...qd->...pq", image_class_embeds, query_embeds)
-    #     logits = (logits + image_output.logit_shift) * image_output.logit_scale
-        
-    #     scores_sigmoid = torch.sigmoid(logits)
-    #     scores_max = scores_sigmoid.max(dim=-1)
-    #     labels = scores_max.indices
-    #     scores = scores_max.values
-
-    #     mask = (scores > threshold)
-
-    #     input_indices = torch.arange(0, num_input_images, dtype=labels.dtype, device=labels.device)
-    #     input_indices = input_indices[:, None].repeat(1, self.num_patches)
-
-    #     return OwlDecodeOutput(
-    #         labels=labels[mask],
-    #         scores=scores[mask],
-    #         boxes=image_output.pred_boxes[mask],
-    #         input_indices=input_indices[mask]
-    #     )
     def decode(self, 
             image_output: OwlEncodeImageOutput, 
             text_output: OwlEncodeTextOutput,

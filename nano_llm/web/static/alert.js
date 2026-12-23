@@ -16,10 +16,6 @@ function onHideAlerts() {
   });
 }
 
-function removeAlert(id) {
-  $(`#alert_messages #alert-${id}`).remove();
-}
-
 function addAlert(alert) {
   // Dual-screen exhibition display (2026-09-19): the camera-only kiosk screen is a
   // passive display for booth visitors - operator-facing alerts (tool errors, preset

@@ -288,7 +288,6 @@
     return 'error';
   }
 
-  // The Start button: whenever nothing is starting or running, an unknown status included (review minor 8)
   // What opening the sidebar does (2026-12-04, user): never start AI Support - its model takes about 40 GB, so
   // it loads only when Start is pressed. 'resume' a running one, 'watch' one loading, else 'wait' for Start.
   function openAction(status) {
@@ -298,6 +297,17 @@
     return 'wait';
   }
 
+  // The model menu next to Start (2026-12-16): the browser's last choice if it is still offered, else the model
+  // the service last ran, else the first (the default)
+  function modelChoice(models, stored, status) {
+    const values = (models || []).map(m => m.value);
+    if (!values.length) return null;
+    if (stored && values.includes(stored)) return stored;
+    if (status && values.includes(status.model)) return status.model;
+    return values[0];
+  }
+
+  // The Start button: whenever nothing is starting or running, an unknown status included (review minor 8)
   function canStart(status) {
     return !status || !['starting', 'loading', 'ready'].includes(status.phase);
   }
@@ -308,7 +318,7 @@
   }
 
   const api = {escapeHtml, emptyChat, reduceChat, fromState, renderMessageHtml, draftGraph, paramsTitle,
-               nodeStatus, checksRows, checksVerdict, CHECKS_HELP, statusBanner, presetNameError, saveOutcome, canStart, openAction,
+               nodeStatus, checksRows, checksVerdict, CHECKS_HELP, statusBanner, presetNameError, saveOutcome, canStart, openAction, modelChoice,
                loadDecision, loadDialogTitle, loadDialogText};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AISupportLogic = api;

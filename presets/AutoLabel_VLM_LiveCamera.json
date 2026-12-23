@@ -131,15 +131,13 @@
    },
    "max_output_tokens": 300,
    "system_prompt": "You are a helpful assistant.",
-   "max_tool_calls": 10,
-   "max_history_turns": 20,
    "init_kwargs": {
     "max_output_tokens": 300,
     "drop_inputs": true,
     "system_prompt": "You are a helpful assistant.",
     "name": "vLLM",
     "model": "Qwen/Qwen3-VL-8B-Instruct-FP8",
-    "gpu_memory_utilization": 0.3,
+    "gpu_memory_gb": 38.4,
     "max_model_len": 8192
    }
   },

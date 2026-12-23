@@ -69,10 +69,9 @@ const kioskLang = new URLSearchParams(window.location.search).get('lang') === 'e
 const T = kioskText(kioskLang);
 const CLOCK_LOCALE = kioskLang === 'en' ? 'en-GB' : 'zh-TW';
 
-// the shared views (chat, sensor overlays, the mic ring) keep Chinese unless told otherwise
+// the shared views (chat, sensor overlays, the mic ring) are English, Studio's language, unless given other words
 function applyKioskLanguage() {
-  if (kioskLang !== 'en') return;
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = kioskLang === 'en' ? 'en' : 'zh-Hant';
   chatViewWords = T;
   sensorViewWords = {waiting: T.sensorWaiting, lost: T.sensorLost, status: T.status};
 }
@@ -137,14 +136,10 @@ function pollForReload() {
 
 const kioskVideoListeners = {};   // VideoOutput name -> callback(ArrayBuffer)
 
-function routeFrame(frame, metadata) {
-  // the server sends the first 8 characters of the plugin name (grid.js onVideoFrameReceived())
-  for (const [name, listener] of Object.entries(kioskVideoListeners))
-    if (!metadata || name.startsWith(metadata) || metadata.startsWith(name.substring(0, 8))) {
-      listener(frame);
-      sensorSignalSeen(name);
-      return;
-    }
+function routeFrame(frame, name) {
+  if (!(name in kioskVideoListeners)) return;
+  kioskVideoListeners[name](frame);
+  sensorSignalSeen(name);
 }
 
 function buildVideoSlot(box, node) {

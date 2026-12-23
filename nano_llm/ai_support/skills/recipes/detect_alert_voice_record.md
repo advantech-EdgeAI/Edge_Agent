@@ -32,11 +32,12 @@ EventSummarizer.1  → vLLM.0                 （摘要用同一顆模型）
 
 ## 要改的參數
 
-- `AutoPrompt_ICL.template`：用英文問一個只能回答固定字的問題，例如 `<reset><image>Is anyone lying on the floor? Answer with only yes or no.`。需要的話用 `AutoPrompt_ICL.ROI` 與 `AutoPrompt_ICL.ROI_Coordinates` 只看畫面一部分（範例只看燈柱的紅燈）。
+- `AutoPrompt_ICL.template`：用英文問一個只能回答固定字的問題，例如 `<reset><image>Is anyone lying on the floor? Answer "Yes" or "No".`。需要的話用 `AutoPrompt_ICL.ROI` 與 `AutoPrompt_ICL.ROI_Coordinates` 只看畫面一部分（範例只看燈柱的紅燈）。
 - `One_Step_Alert.alert_keyword`／`One_Step_Alert.normal_keyword`：必須是提示詞要求模型回答的字（範例：`yes`／`no`；機台門：`open`／`closed`）。`One_Step_Alert.check_time` 是持續幾秒才算數（範例 3）。
 - `One_Step_Alert.warning_message_text`：念出來的警告文字（`PiperTTS` 的英文聲音請寫英文）。
 - `EventRecorder.event_type`：事件名稱（例如 燈柱紅燈），會進摘要。`EventRecorder.pre_seconds`／`EventRecorder.post_seconds`：觸發前後各錄幾秒（範例 5／3）。
 - `EventSummarizer.scene_context`：一句話說明畫面是什麼場景，幫助摘要。
+- `vLLM.answer_choices`：設成 template 要求的字，例如 `Yes,No`（逗號分隔，至少兩個；只填一個會被忽略），回答就只會是這幾個字，不會出現 `No, I can't say yes` 這種同時含兩個關鍵字、被判成警報的回答。**寫法要跟 template 一模一樣**（template 寫 "Yes" 就填 "Yes"，不要填 "yes"：2026-12-16 實測寫法不一致時誤判變多）；`One_Step_Alert` 比對不分大小寫，所以關鍵字照樣填 `yes`／`no`（範例 `presets/Fire_alert_advan_Cosmos3-Nano.json`）。
 - `vLLM.model`：偵測模型（範例 `Qwen/Qwen3-VL-8B-Instruct-FP8`、`nvidia/Cosmos3-Nano`）。
 - `VideoSource.video_input`：相機或影片。
 

@@ -314,7 +314,7 @@ function buildCollectRow(body, collector, onStart) {
     if (!state) return;
     if (state.error) status.textContent = state.error;
     else if (state.ready) status.textContent = '';
-    start.disabled = false; stop.disabled = true;
+    start.disabled = false; stop.disabled = !state.error;     // failed: the pictures are kept, pack them again
   });
 }
 

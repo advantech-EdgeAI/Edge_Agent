@@ -24,8 +24,8 @@
 
 ## 用模型看圖、判斷、對話（llm）
 
-- `AutoPrompt_ICL` — 把影像和文字組成給模型的提示詞。`AutoPrompt_ICL.template` 用標籤 `<image>`（插入最新影像）、`<text>`（插入收到的文字）、`<reset>`（每次清掉對話歷史）。可只看畫面的一部分（`AutoPrompt_ICL.ROI`、`AutoPrompt_ICL.ROI_Coordinates`，0～1 的 x1,y1,x2,y2）。輸出 0 接模型輸入 0。
-- `vLLM` — 目前主要的模型節點（vLLM 引擎），所有內建模型都能看圖。兩種用法：(1) 偵測：`AutoPrompt_ICL` → `vLLM` 輸入 0，回答從輸出 2（完整答案）拿；(2) 對話：當 `AgentLoop` 的後端（`AgentLoop` 輸出 5 → `vLLM` 輸入 0）。偵測常用 `nvidia/Cosmos3-Nano`、`nvidia/Cosmos-Reason2-2B`、`Qwen/Qwen3-VL-8B-Instruct-FP8`；對話與工具用 `nvidia/Qwen3.8-27B-NVFP4`。
+- `AutoPrompt_ICL` — 把影像和文字組成給模型的提示詞。`AutoPrompt_ICL.template` 用標籤 `<image>`（插入最新影像）、`<text>`（插入收到的文字）、`<reset>`（每次清掉對話歷史）、`<video><image>…<image></video>`（最近的多張影像當成一段影片；只有能看影片的模型接受：`nvidia/Cosmos3-Nano`、`nvidia/Cosmos-Reason2-2B`、`nvidia/Cosmos-Reason2-8B`、`Qwen/Qwen3-VL-8B-Instruct-FP8`、MiniCPM-o，其他模型會拒絕這個提示詞；`<image>` 的張數 ÷ 前面 `RateLimit.rate` 就是影片秒數，`vLLM.video_fps` 設成跟 `RateLimit.rate` 一樣）。可只看畫面的一部分（`AutoPrompt_ICL.ROI`、`AutoPrompt_ICL.ROI_Coordinates`，0～1 的 x1,y1,x2,y2）。輸出 0 接模型輸入 0。
+- `vLLM` — 目前主要的模型節點（vLLM 引擎），所有內建模型都能看圖。兩種用法：(1) 偵測：`AutoPrompt_ICL` → `vLLM` 輸入 0，回答從輸出 2（完整答案）拿；(2) 對話：當 `AgentLoop` 的後端（`AgentLoop` 輸出 5 → `vLLM` 輸入 0）。偵測常用 `nvidia/Cosmos3-Nano`、`nvidia/Cosmos-Reason2-2B`、`Qwen/Qwen3-VL-8B-Instruct-FP8`；對話與工具用 `nvidia/Qwen3.8-27B-NVFP4`；`nvidia/Qwen4-35B-A3B-FP4-Local` 回答快約 3 倍，記憶體用預設的 38.4 GB 時要開 `vLLM.ngram_table_on_disk`（關掉要設 64）。`vLLM.gpu_memory_gb` 是給這個引擎的記憶體（GB），在 Thor、Orin 上都是同一個數字；舊的 `vLLM.gpu_memory_utilization`（以 128 GB Thor 為準的比例）已棄用，舊 preset 照樣能載入。內建模型都有實測過的 GB 數，節點設得比它低、或這台機器給不起，都只會警告、照樣載入；超過這台記憶體的 60% 也會提醒，因為 Jetson 的 GPU 記憶體就是系統記憶體。偵測用法要設 `vLLM.answer_choices`（例如 `Yes,No`）：回答只能是這幾個字，選項的寫法（大小寫）必須跟 `AutoPrompt_ICL.template` 要求的一模一樣，至少兩個（只填一個會被忽略、改回自由回答並警告）；只套用在偵測的單次判斷，不影響對話。
 - `NanoLLM_ICL` — 舊的 MLC 模型節點（VILA 等量化模型）。偵測型 preset 的舊版本用它，接法與 `vLLM` 相同（輸出 2 是完整答案）。新做的 preset 優先用 `vLLM`。
 - `UserPrompt` — 使用者在 Studio 打字輸入的文字。輸出 0 是文字；對話 preset 接 `AgentLoop` 輸入 0，圖片／影片生成接 `Cosmos3Generator` 輸入 0。
 - `TextStream` — 把文字顯示在 Studio 的文字視窗（例如模型每次的回答）。只有輸入。
@@ -33,7 +33,7 @@
 ## 對話 agent（harness）
 
 - `AgentLoop` — 對話 agent 的核心：管理對話、呼叫工具、多輪推理。輸入 0 是問題（`UserPrompt` 或 `WakeWord`）；輸出 2 是最終答案（可接 TTS）；輸出 4 接 `Tools_Hub`、`Skills_Hub`、`SafetyReview`；輸出 5 接 `vLLM`。`AgentLoop.system_prompt` 寫角色與規則（不要寫相機名稱，相機清單由工具自動加進去）。`AgentLoop.save_conversation`（預設關）打開時，Studio 重啟、換回同一個 preset 後對話會接回來；展場與展示用 preset 不要開。
-- `Tools_Hub` — 提供工具給 `AgentLoop`：看相機畫面、物件追蹤、量距離、讀寫檔案、執行指令。用 `Tools_Hub.enabled_tools` 關掉不需要的工具（沒列出的預設開啟）；追蹤的偵測模型在 `Tools_Hub.module_settings`。輸出 3 是「依特徵追蹤」的判斷，接到一個 `vLLM` 的輸入 0。
+- `Tools_Hub` — 提供工具給 `AgentLoop`：看相機畫面、物件追蹤、量距離、讀寫檔案、執行指令。用 `Tools_Hub.enabled_tools` 關掉不需要的工具（沒列出的預設開啟）；追蹤的偵測模型在 `Tools_Hub.module_settings`。輸出 3 是「依特徵追蹤」的判斷，接到一個 `vLLM` 的輸入 0；`Tools_Hub.judge_answer_format`（預設開）讓判斷只能回答號碼，維持開啟，只有判斷用的模型伺服器不是 vLLM 時才關。
 - `Skills_Hub` — 給 `AgentLoop` 的技能說明庫（`load_skill`）。`Skills_Hub.enabled_skills` 選哪些技能。
 - `SafetyReview` — 高風險工具（寫檔、執行指令）執行前先在 Studio 問使用者。開了 `write_file()` 或 `run_command()` 就要接。
 
@@ -52,6 +52,7 @@
 
 - `OpenWord_detector` — 開放詞彙物件偵測（用文字指定要找的東西，例如安全帽、手套）。輸入 0 接影像；輸出 0 是訊息文字（範例接 TTS），輸出 1 是畫好框的影像（接 `VideoOutput`），輸出 2 是 JSON（範例接 `MQTT_Publisher`）。每個偵測類別會變成一個可開關的參數。
 - `OpenWord_FineTune` — 用標註資料微調 OpenWord 偵測模型。沒有範例 preset。
+- `vLLM_FineTune` — 用 Label Studio 標註（一張圖一個答案，至少 20 筆）訓練 vLLM 模型的 LoRA；答案是名為 answer 的文字或選項（Yes／No），問題是名為 question 的文字，或節點的 `vLLM_FineTune.question`（Yes／No 標註用這個，要跟使用的 preset 問法一字不差：偵測 preset 是 `AutoPrompt_ICL` template 去掉 `<reset>` 和 `<image>`）。vLLM 節點開 `vLLM.use_finetune_model` 並填同一個 `vLLM.project_name` 載入。目前支援 nvidia/Cosmos-Reason2-2B。新增就開始訓練、不會留在圖上（進度與結果用 Studio 通知），一次只能跑一個；不要放進 preset 草稿。範例：資料在專案的 examples/vllm_finetune/fire_demo（複製到 data/datasets/），用訓練結果的 preset 是 `presets/Fire_alert_advan_Cosmos-Reason2-2B_FineTune.json`（project_name fire_demo）；步驟在 Wiki 3.15。
 - `RecDetRes` — 接收並印出 OpenWord 偵測結果的自訂範例 plugin（從自訂 plugin 資料夾載入）。沒有範例 preset。
 - `AutoLabeler` — 用 YOLO-World 依類別名稱（`AutoLabeler.class_names`）自動標註影像。輸出 0 是畫框影像，輸出 1 是 JSON（接 `DatasetCollector`）。
 - `PromptBuilder` — 為 VLM 自動標註準備影像與要找的類別（`PromptBuilder.class_names`），接在 `AutoPrompt_ICL` 前面。
@@ -71,7 +72,7 @@
 - `WakeWord` — 喚醒詞「嘿，小研」：只有叫到它之後的問題才送給 `AgentLoop`。輸入 0 接 `WhisperASR` 輸出 0；輸出 0 是問題（接 `AgentLoop`），輸出 1 是招呼語（接 TTS），輸出 2 是提示音（接 `WebAudioOut`）。要搭配 `WakeWordFeedback`。
 - `WakeWordFeedback` — `WakeWord` 的另一半，放在尾端：接 `AgentLoop` 輸出 2（回答文字）和 TTS 後面的 `RateLimit`（播放的聲音），讓 `WakeWord` 知道何時在說話、避免把自己的聲音當成問題。不用往回接線。
 - `PiperTTS` — 文字轉語音（英文聲音品質好；中文聲音念不了英文）。輸出 0 是聲音，接 `RateLimit` 再接 `WebAudioOut`。
-- `KokoroTTS` — 文字轉語音（中文、可念夾雜的英文）。中文語音 preset 用它；接法同 `PiperTTS`。
+- `KokoroTTS` — 文字轉語音（中文、可念夾雜的英文；`voice` 選 `af_`／`bf_` 開頭的就是英文聲音，數字也照英文念）。中文語音 preset 用它；接法同 `PiperTTS`。
 - `WebAudioOut` — 從瀏覽器那台電腦的喇叭播放聲音。
 - `AudioRecorder` — 把聲音存成 WAV 檔。沒有範例 preset。
 

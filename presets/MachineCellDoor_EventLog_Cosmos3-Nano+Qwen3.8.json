@@ -223,7 +223,7 @@
         "system_prompt": "You are a helpful and friendly AI assistant.",
         "name": "vLLM",
         "model": "nvidia/Cosmos3-Nano",
-        "gpu_memory_utilization": 0.3,
+        "gpu_memory_gb": 38.4,
         "max_model_len": 8192
       }
     },
@@ -390,7 +390,7 @@
       "init_kwargs": {
         "name": "vLLM_Summary",
         "model": "nvidia/Qwen3.8-27B-NVFP4",
-        "gpu_memory_utilization": 0.3,
+        "gpu_memory_gb": 38.4,
         "max_model_len": 8192,
         "extra_engine_args": "{\"limit_mm_per_prompt\": {\"image\": 4, \"video\": 1}}",
         "max_output_tokens": 400

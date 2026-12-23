@@ -61,35 +61,6 @@
     };
 })(jQuery, window);
 
-/*$("#myTable td").contextMenu({
-    menuSelector: "#contextMenu",
-    menuSelected: function (invokedOn, selectedMenu) {
-        var msg = "You selected the menu item '" + selectedMenu.text() +
-            "' on the value '" + invokedOn.text() + "'";
-        alert(msg);
-    }
-});*/
-
-
-function openContextMenu(selector, e) {
-  var $menu = $(selector)
-    .data("invokedOn", $(e.target))
-    .show()
-    .css({
-        position: "absolute",
-        left: e.clientX,
-        top: e.clientY
-    })
-    .off('click')
-    .on('click', 'a', function (e) {
-        $menu.hide();
-
-        var $invokedOn = $menu.data("invokedOn");
-        var $selectedMenu = $(e.target);
-        
-        settings.menuSelected.call(this, $invokedOn, $selectedMenu);
-    });
-}                   
 
 // Enable nested bootstrap navbar menus
 // https://bootstrap-menu.com/detail-multilevel.html

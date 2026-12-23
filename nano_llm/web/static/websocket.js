@@ -4,7 +4,7 @@
  * It's a simple interface and only uses on connection to the server:
  *
  *   - First, call connectWebsocket() and provide your message handler function.
- *     This message handler will be called when messages are recieved from the server.
+ *     This message handler will be called when messages are received from the server.
  *
  *   - Message callbacks should be of the signature `on_message(payload, type)`,
  *     where type is MESSAGE_JSON, MESSAGE_TEXT, or MESSAGE_BINARY.
@@ -45,7 +45,7 @@ function connectWebsocket(msgCallback, port=49000) {
 	// forward it explicitly so the server can skip sending video frame bytes to
 	// a ?view=pipeline connection, which never renders them anyway (grid.js's
 	// view filter never creates a video widget there). Confirmed live: without
-	// this, a ?view=camera + ?view=pipeline pair transmitted the full camera
+	// this, a ?view=sensor + ?view=pipeline pair transmitted the full camera
 	// stream TWICE, which was the dominant remaining source of lag even after
 	// fixing the server's per-client broadcast fan-out.
 	const viewParam = (typeof viewMode !== 'undefined' && viewMode) ? `?view=${viewMode}` : '';
@@ -73,8 +73,8 @@ function onWebsocketClose() {
   // The connection can drop for reasons the page never initiated itself - not just
   // the user clicking Load (loadPreset(), in studio.js, already shows this overlay
   // and starts polling *before* the close happens) but also a server-initiated
-  // restart, like the automatic stuck/failed-load recovery in vllm.py (see the
-  // _WATCHDOG_* comment there and known_issues/jetson-thor-memory-not-reclaimed.md).
+  // restart, such as the supervisor's watchdog reloading a preset whose load got stuck
+  // (nano_llm/recovery.py; known_issues/jetson-thor-memory-not-reclaimed.md).
   // Without this handler the page was silently left frozen on whatever was last
   // rendered until someone noticed and refreshed by hand - showReloadMessage()/
   // pollForReload() (defined in studio.html) are the same recovery flow the
@@ -120,46 +120,19 @@ function sendWebsocket(payload, type=MESSAGE_JSON, metadata='') {
 			metadata_buffer[i] = metadata_utf8[i];
 	}
 	
-	//console.log(`sending ${typeof payload} websocket message (type=${type} timestamp=${timestamp} payload_size=${payloadSize})`);
 	websocket.send(new Blob([header, metadata_buffer, payload]));
 }
 
-function websocketUpload(dataTransfer) {
-	if (dataTransfer.items) {
-		// Use DataTransferItemList interface to access the file(s)
-		[...dataTransfer.items].forEach((item, i) => { 
-			if( item.kind != "file" ) // If dropped items aren't files, reject them
-				return;
-
-			const file = item.getAsFile();
-			const ext = file.name.split('.').pop().toLowerCase();
-			const img_exts = ['png', 'jpg', 'jpeg', 'tiff', 'bmp', 'gif', 'webm'];
-			
-			console.log(`DataTransferItemList file[${i}].name=${file.name}  ext=${ext}  mime=${file.type}`);
-
-			if( !img_exts.some(img_ext => ext == img_ext) )
-				return;
-
-			file.arrayBuffer().then((fileBuffer) => {
-				sendWebsocket(fileBuffer, type=MESSAGE_IMAGE, metadata=ext);
-			});
-			
-		});
-	} else {
-		// Use DataTransfer interface to access the file(s)
-		[...dataTransfer.files].forEach((file, i) => {
-			console.log(`DataTransfer file[${i}].name = ${file.name}`);
-			console.error('Browser does not support DataTransferItemList');
-		});
-	}
+// A video frame is the VideoOutput's name (UTF-8, nameSize bytes) followed by the JPEG (server.py send_video_frame)
+function splitVideoFrame(buffer, nameSize) {
+	return {name: new TextDecoder().decode(new Uint8Array(buffer, 0, nameSize)), jpeg: new Uint8Array(buffer, nameSize)};
 }
 
 function websocketListener(event) {
-	//console.log('recieved websocket msg', event);
 	const msg = event.data;
 	
 	if( msg.size <= 32 ) {
-		console.log(`recieved invalid websocket msg (size=${msg.size})`);
+		console.log(`received invalid websocket msg (size=${msg.size})`);
 		return;
 	}
 	
@@ -175,28 +148,19 @@ function websocketListener(event) {
 		const msg_type = view.getUint16(18);
 		const payload_size = view.getUint32(20);
 		
-		//const latency = BigInt(Date.now()) - timestamp;  // this is negative?  sub-second client/server time sync needed
-		//console.log(`recieved websocket message:  id=${msg_id}  type=${msg_type}  timestamp=${timestamp}  latency=${latency}  payload_size=${payload_size}`);
-		
 		if( magic_number != 42 ) {
-			console.log(`recieved invalid websocket msg (magic_number=${magic_number}  size=${msg.size}`);
+			console.log(`received invalid websocket msg (magic_number=${magic_number}  size=${msg.size}`);
 		}
 		
 		if( payload_size != payload.size ) {
-			console.log(`recieved invalid websocket msg (payload_size=${payload_size} actual=${payload.size}`);
+			console.log(`received invalid websocket msg (payload_size=${payload_size} actual=${payload.size}`);
 		}
 		
-		//if( msg_count_rx != undefined && msg_id != (msg_count_rx + 1) )
-		//	console.log(`warning:  out-of-order message ID ${msg_id}  (last=${msg_count_rx})`);
-			
 		msg_count_rx = msg_id;
 		
 		if( msg_type == MESSAGE_JSON ) {
 			payload.text().then((text) => {
 				json = JSON.parse(text);
-
-				//if( Array.isArray(json) || Object.keys(json).length > 1 || ! ('stats' in json) )
-				//    console.debug('recieved json websocket message:', json);
 
 				if( websocketCallback != undefined )
 						websocketCallback(json, msg_type);
@@ -204,9 +168,16 @@ function websocketListener(event) {
 		}
 		if( msg_type == MESSAGE_TEXT ) { // TEXT message
 			payload.text().then((text) => {
-				//console.debug(`recieved text websocket message: ${text}`);
 				if( websocketCallback != undefined )
 					websocketCallback(text, msg_type);
+			});
+		}
+		else if( msg_type == MESSAGE_VIDEO_FRAME ) {
+			const nameSize = view.getUint32(24);
+			payload.arrayBuffer().then((buffer) => {
+				const frame = splitVideoFrame(buffer, nameSize);
+				if( websocketCallback != undefined )
+					websocketCallback(frame.jpeg, msg_type, frame.name);
 			});
 		}
 		else if( msg_type >= MESSAGE_BINARY ) {

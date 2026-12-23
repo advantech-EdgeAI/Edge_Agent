@@ -18,7 +18,7 @@ AgentLoop.5      → vLLM.0
 
 要看相機再加：`VideoSource.0 → FrameCache.0`、`VideoSource.0 → VideoOutput.0`，以及 `Tools_Hub.3 → vLLM.0`（依特徵追蹤用）。
 
-範例 preset：`presets/Harness-Chat-Vision-USB_Qwen3.8-27B-NVFP4.json`（看相機）、`presets/Dev_Harness_FileTools_Test_Qwen3.8-27B-NVFP4.json`（沒有相機，開了檔案工具）。
+範例 preset：`presets/Harness-Chat-Vision-USB.json`（看相機）、`presets/Dev_Harness_FileTools_Test_Qwen3.8-27B-NVFP4.json`（沒有相機，開了檔案工具）。
 
 ## 語音版：在文字版上加
 
@@ -36,14 +36,14 @@ AgentLoop.2        → WakeWordFeedback.0
 RateLimit.0        → WakeWordFeedback.0
 ```
 
-範例 preset：`presets/Harness-Chat-Vision-Voice-USB_Qwen3.8-27B-NVFP4.json`（`UserPrompt` 也保留，可以打字也可以說話）。
+範例 preset：`presets/Harness-Chat-Vision-Voice-USB.json`（`UserPrompt` 也保留，可以打字也可以說話）。
 
 ## 要改的參數
 
 - `AgentLoop.system_prompt`：角色、語氣、規則（用使用者的語言寫）。
 - `vLLM.model`：`nvidia/Qwen3.8-27B-NVFP4`；看相機時 `vLLM.extra_engine_args` 設 `{"max_num_seqs": 2}`。
 - `Tools_Hub.enabled_tools`：只開需要的工具。
-- 語音：`WhisperASR.language_code`（中文 `zh`）、`KokoroTTS.voice`（範例 `zf_001`）、`WakeWord.require_wake_word`（關掉就每句話都送出，不用喚醒詞）。
+- 語音：`WhisperASR.language_code`（中文 `zh`）、`KokoroTTS.voice`（中文範例 `zf_001`，英文 `af_maple`）、`WakeWord.require_wake_word`（關掉就每句話都送出，不用喚醒詞）。
 
 ## 陷阱
 

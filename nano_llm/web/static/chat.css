@@ -29,22 +29,6 @@ html, body {
 	font-size: 20px;
 	text-align: center;
 }
-.btn-circle.btn-lg {
-	width: 50px;
-	height: 50px;
-	padding: 7px 10px;
-	border-radius: 25px;
-	font-size: 24px;
-	text-align: center;
-}
-.btn-circle.btn-xl {
-	width: 70px;
-	height: 70px;
-	padding: 10px 16px;
-	border-radius: 35px;
-	font-size: 28px;
-	text-align: center;
-}
 
 .chat-message-bot, .chat-message-user, .chat-message-system, .chat-message-tool_response {
 	/*border-color: green;
@@ -59,29 +43,17 @@ html, body {
 	text-align: left;
 }
 
-.bg-gray-4, .bg-dark-gray {
+.bg-dark-gray {
 	background-color: #444444;
 }
-.bg-gray-5, .bg-medium-gray {
+.bg-medium-gray {
 	background-color: #555555; /*#5c5c5c;*/
 }
-.bg-gray-6 {
-	background-color: #6c6c6c;
-}
-.bg-gray-7, .bg-light-gray, .chat-message-user {
+.bg-light-gray, .chat-message-user {
 	background-color: #7c7c7c;
 }	
-.bg-gray-8 {
-	background-color: #888888;
-}
-.bg-blue-green {
-	background-color: #577468;
-}
 .bg-white {
 	background-color: #FFFFFF
-}
-.bg-sage-green {
-	background-color: rgb(99, 140, 101);
 }
 .chat-message-bot {
 	background-color: rgb(102, 128, 103); /* aka #668067;  previous color: #465d54; */

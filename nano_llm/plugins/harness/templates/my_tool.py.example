@@ -9,7 +9,7 @@ As it is, this file is a working tool: it tells the model how much space is left
 import os
 import shutil
 
-from nano_llm.plugins.harness.tool_contract import ToolError, ToolOutput, register_tool
+from edge_harness.tools import ToolError, ToolOutput, register_tool
 
 
 # The function name is the tool name the model sees. The docstring is the model's only

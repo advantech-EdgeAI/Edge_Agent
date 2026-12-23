@@ -75,7 +75,6 @@
                     <ul class="submenu dropdown-menu" id="navbarInsertAgentMenu" aria-labelledby="navbarInsertAgent"></ul>
                   </li>
                   <li><a class="dropdown-item" href="#" onclick="removeAll()">Clear-Pipeline</a></li>
-                  <!-- <li><a class="dropdown-item" href="#" onclick="clearCache()">Clear Cache</a></li> -->
                 </ul>
               </li>
               <li class="nav-item">
@@ -125,43 +124,18 @@
 
     <script>
         function saveCurrentPipeline() {
-          let isSaved = false;
+          const saveasAgentDialog = new bootstrap.Modal(document.getElementById('saveasAgentDialog'));
+          saveasAgentDialog.show();
 
-          // Get modal box element
-          const saveAgentDialog = document.getElementById('saveasAgentDialog'); 
-          const saveAgentDialog_in_function = new bootstrap.Modal(saveAgentDialog); 
-
-          // Show modal box
-          saveAgentDialog_in_function.show();
-
-          // Listen to the "Save" button click event
+          // the empty pipeline starts only once the server has written the preset (studio.js onSaveResult)
           document.getElementById('saveasAgentSaveButton').onclick = function () {
-              const agentName = document.getElementById('saveasAgentName').value;
-              savePreset(agentName);  // store the agent
-              isSaved = true; // Set to save successfully
+              savePreset(document.getElementById('saveasAgentName').value, removeAll);
           };
-
-          // Listen to the modal box closing event to ensure that the user completes the save before restarting the pipeline
-          saveAgentDialog.addEventListener('hidden.bs.modal', function () {
-              if (isSaved) {
-                  restartPipeline(); // Only restart the pipeline after the save is successful
-              }
-          });
       }
 
       function discardPipeline() {
         // removeAll() restarts into an empty pipeline (and shows the reload message itself)
         removeAll()
-      }
-
-     function restartPipeline() {
-        // Show reload message
-        showReloadMessage();
-        // Clear cache
-        clearCache();
-
-        // Reload once the server actually comes back up, instead of guessing a fixed delay
-        pollForReload();
       }
 
       // Poll the server until it responds again after a restart, then reload.
@@ -266,17 +240,17 @@
 
     
         <!-- Save as agent dialog -->
-    <div class="modal fade" id="saveasAgentDialog" tabindex="-1" aria-labelledby="saveAgentTitle" aria-hidden="true">
+    <div class="modal fade" id="saveasAgentDialog" tabindex="-1" aria-labelledby="saveasAgentTitle" aria-hidden="true">
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title" id="saveAgentTitle">Save Agent</h5>
+            <h5 class="modal-title" id="saveasAgentTitle">Save Agent</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="color: #eeeeee;"></button>
           </div>
           <div class="modal-body">
             <div class="mb-3">
               <input id="saveasAgentName" class="form-control" value="MyAgent"></input>
-              <div class="form-text">The name of the agent or filename to save on the server (.json or .yaml)<br/>By default, these get saved under <code>jetson-containers/data/nano_llm/presets</code></div>
+              <div class="form-text">The name of the agent or filename to save on the server (.json or .yaml)<br/>It is saved in the project's <code>presets/</code> folder</div>
             </div>
           </div>
           <div class="modal-footer">
@@ -299,7 +273,7 @@
           <div class="modal-body">
             <div class="mb-3">
               <input id="saveAgentName" class="form-control" value="MyAgent"></input>
-              <div class="form-text">The name of the agent or filename to save on the server (.json or .yaml)<br/>By default, these get saved under <code>jetson-containers/data/nano_llm/presets</code></div>
+              <div class="form-text">The name of the agent or filename to save on the server (.json or .yaml)<br/>It is saved in the project's <code>presets/</code> folder</div>
             </div>
           </div>
           <div class="modal-footer">

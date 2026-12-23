@@ -116,3 +116,24 @@
   text-overflow: ellipsis;
   max-width: calc(var(--dfNodeMinWidth, 160px) - 24px);
 }
+
+/* parameter guidance in the node dialogs (grid.js paramGuideHtml, spec 2026-12-16-param-guidance §5.4) */
+.param-info-btn {
+  background: none; border: none; padding: 0 0 0 .35rem; color: #8ab4f8; cursor: pointer;
+  font-size: 1rem; line-height: 1; vertical-align: baseline;
+}
+.param-info-btn:hover, .param-info-btn[aria-expanded="true"] { color: #c8e0ff; }
+.param-meta { font-size: .8rem; color: #9aa4ad; margin-top: .15rem; }
+.param-meta:empty, .param-hint:empty { display: none; }
+.param-hint { font-size: .85rem; font-weight: 500; margin-top: .15rem; }
+.param-details {
+  font-size: .85rem; color: #d0d4d8; background: rgba(138, 180, 248, .08);
+  border-left: 3px solid #8ab4f8; padding: .4rem .6rem; margin-top: .3rem; border-radius: 3px;
+}
+.param-reason { margin-top: .3rem; color: #ffc107; }
+.param-reason:empty { display: none; }
+.load-time-value {
+  background: rgba(255, 255, 255, .06); color: #e8eaed; border: 1px solid #555; border-radius: 4px;
+  padding: .35rem .6rem; word-break: break-all;
+}
+.load-time-default { color: #9aa4ad; }

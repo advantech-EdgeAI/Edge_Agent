@@ -1,8 +1,9 @@
 # Advantech Edge Agent
 
-📢 **Edge Agent v4.1 supports both Jetson AGX Thor and Jetson AGX Orin (JetPack 7.2)!**
+📢 **Edge Agent v4.3: vLLM 0.35 and the Qwen4 model, on Jetson AGX Thor and Jetson AGX Orin (JetPack 7.2)!**
 
 **Looking for an earlier version?**
+- Still on the previous Docker image (`ispsae/nano_llm:4.0.0-jp7`): switch to the [tag v4.2.0](https://github.com/advantech-EdgeAI/Edge_Agent/tree/v4.2.0); this version needs the 4.3.0 image.
 - Jetson Thor with JetPack 7.0: switch to the [tag v3.0.0](https://github.com/advantech-EdgeAI/Edge_Agent/tree/v3.0.0).
 - MIC-733 with JetPack 6.0: switch to the [tag v2.0.0](https://github.com/advantech-EdgeAI/Edge_Agent/tree/v2.0.0).
 
@@ -80,22 +81,22 @@ sudo systemctl restart docker
 
 ### 3. Pull the Docker Image
 
-The image is ~23 GB to download and ~70 GB once extracted (~93 GB in all when Docker uses the containerd image store, which keeps the download as well). It provides the runtime only: the Edge Agent code is this repository, so the image tag stays `4.0.0-jp7` while the repository moves on.
+The image is ~22 GB to download and ~71 GB once extracted (~93 GB in all when Docker uses the containerd image store, which keeps the download as well). It provides the runtime only: the Edge Agent code is this repository, so the image tag changes only when the runtime does (4.3.0 moved to vLLM 0.35).
 
 Disk space used, roughly:
 
 | Item | Size |
 |---|---|
-| Docker image | ~70 GB (~93 GB with the containerd image store) |
+| Docker image | ~71 GB (~93 GB with the containerd image store) |
 | Data package (`data/`) | ~13 GB |
-| vLLM models, downloaded on first use | Qwen3.8-27B ~21 GB, Qwen3-VL-8B ~10 GB, Cosmos-Reason2-2B ~4.6 GB |
+| vLLM models, downloaded on first use | Qwen4-35B-A3B ~34 GB, Qwen3.8-27B ~21 GB, Qwen3-VL-8B ~10 GB, Cosmos-Reason2-2B ~4.6 GB |
 
 Keep at least 150 GB free before pulling.
 
 ```bash
-docker pull ispsae/nano_llm:4.0.0-jp7
-docker tag  ispsae/nano_llm:4.0.0-jp7 edge_agent_jp7:latest
-docker rmi ispsae/nano_llm:4.0.0-jp7
+docker pull ispsae/nano_llm:4.3.0-jp7
+docker tag  ispsae/nano_llm:4.3.0-jp7 edge_agent_jp7:latest
+docker rmi ispsae/nano_llm:4.3.0-jp7
 ```
 
 ### 4. Extract the Data Package
@@ -109,7 +110,7 @@ docker run --rm -v $(pwd)/data:/data ispsae/edge_agent_data:4.0.0-jp7
 docker rmi ispsae/edge_agent_data:4.0.0-jp7
 ```
 
-Other models are downloaded or built the first time a preset uses them: the vLLM models (Qwen3.8, Cosmos, Qwen3-VL, …) and the Whisper and Kokoro speech models are downloaded, and the TensorRT engines (CLIP, OwlV2, Whisper) are built for your device (a few minutes, once).
+Other models are downloaded or built the first time a preset uses them: the vLLM models (Qwen4, Qwen3.8, Cosmos, Qwen3-VL, …) and the Whisper and Kokoro speech models are downloaded, and the TensorRT engines (CLIP, OwlV2, Whisper) are built for your device (a few minutes, once).
 
 After extraction, your project structure will look like:
 
@@ -165,7 +166,7 @@ Once every preset you use has loaded once, Edge Agent runs offline.
 
 ### 1. Start Edge Agent
 
-Start the Edge Agent, and the backend will listen on port 8050 on localhost:
+Start the Edge Agent, and the backend will listen on port 8050 on localhost (if another program already uses 8050, Edge Agent moves to 8052 and the log says so):
 
 ```bash
 bash start.sh
@@ -209,13 +210,17 @@ A vLLM node's **model** list holds the models we have tested (its search box sea
 2. In the node's settings, **Verify this model** asks the loaded model five short questions (English, Chinese, an image, a tool call, thinking: only what the model supports) and marks it *(verified)* or *(failed verification)*.
 3. **My models** in the same settings lists the models you added, each with **Delete**. *Also delete downloaded files* frees the disk space (if a node is still using the model, its files are deleted once no node uses it). The tested models cannot be deleted.
 
-A model whose repository ships its own Python code asks before it loads: allow it only if you trust the source. Your models are kept in `data/models/vllm_models.json`. The model must be supported by vLLM 0.27.1, and a large unquantized model needs disk space for all of its weights.
+A model whose repository ships its own Python code asks before it loads: allow it only if you trust the source. Your models are kept in `data/models/vllm_models.json`. The model must be supported by vLLM 0.35, and a large unquantized model needs disk space for all of its weights.
+
+Every field in a node's window shows its unit and range and an ⓘ with a full description; where the best value depends on this device or on the model, the window suggests one (**Apply recommended**). The vLLM node's **GPU Memory (GB)** takes the same number on Jetson AGX Thor and Jetson AGX Orin.
+
+To adapt Cosmos-Reason2-2B to your own scenes (for example a Yes/No alarm that fires on the wrong things), train a LoRA adapter with the `vLLM_FineTune` node: see [vLLM FineTune](https://github.com/advantech-EdgeAI/edge_agent/wiki/03.15-preset-projects) in the wiki.
 
 ### 6. Build a Preset with AI Support
 
 Press **AI Support** in the Studio toolbar and describe what the system should do (in Chinese or English). A local model reads the node documentation, builds a **draft** pipeline and checks it; the draft is shown in the node editor under **Draft (AI Support)**, and nothing runs until you say so.
 
-- Opening the sidebar loads nothing; **Start** loads AI Support's own model (Qwen3.8-27B-NVFP4, about 2 minutes, roughly 40 GB of memory). It stops when you press **Close AI Support** or after 15 minutes without use.
+- Opening the sidebar loads nothing; **Start** loads AI Support's own model (Qwen4-35B-A3B with thinking, about 5 minutes on Jetson AGX Thor, 38.4 GB of memory; the menu next to **Start** switches to Qwen3.8-27B). It stops when you press **Close AI Support** or after 15 minutes without use.
 - **Checks**: check 1 (nodes and settings) and check 2 (connections) run after every change. For check 3 AI Support asks your permission, then runs a copy of the draft for a few minutes; the preset running in Studio is replaced during the test and loaded again afterwards.
 - **Save as preset** writes `presets/<name>.json` (it asks before replacing one); **Run it** saves the draft and loads it.
 - Loading a preset while AI Support is idle first asks whether to close it: a second model loading next to it can take many minutes.

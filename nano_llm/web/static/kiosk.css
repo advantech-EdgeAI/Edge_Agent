@@ -160,17 +160,12 @@ body.k-edit .k-flow-host .drawflow .connection .main-path { cursor: copy; }
   border-radius: 6px; pointer-events: none; z-index: 6; }
 .k-node-note:empty { display: none; }
 .k-flow-host .drawflow .drawflow-node.k-node.k-read .k-node-note { color: #ffbf80; }
-.k-stub { position: absolute; font-size: 14px; color: #7f8aa0; white-space: nowrap; pointer-events: none; z-index: 4; }
 /* a tool reading a cache by name (no wire) */
 svg.k-virtual { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
 svg.k-virtual path { fill: none; stroke: #ffbf80; stroke-width: 3px; stroke-dasharray: 4 6; stroke-linecap: round;
   filter: drop-shadow(0 0 5px rgba(255, 154, 60, 0.8)); animation: kflow .8s linear infinite; }
 
 /* performance */
-.perf-kiosk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; position: absolute; left: 14px; right: 14px; top: 46px; bottom: 14px; }
-.perf-kiosk .perf-card { background: var(--surface-2); border-radius: var(--radius-s); padding: 10px; display: flex; flex-direction: column; justify-content: center; }
-.perf-kiosk .perf-label { font-size: 16px; color: var(--text-3); }
-.perf-kiosk .perf-value { white-space: nowrap; font-size: 32px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .k-perf { position: absolute; left: 16px; right: 16px; top: 44px; bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
 .k-perf-model { align-self: flex-end; margin-top: -33px; font-size: 14px; color: var(--text-3); letter-spacing: 0.5px; min-height: 1em; }
 .k-perf-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -255,7 +250,7 @@ body.k-edit .k-flow-host .drawflow .drawflow-node { cursor: move; }
 .k-edit-btn { font-size: 14px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); cursor: pointer; }
 .k-edit-save { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-/* the brain screen's speaker is locked until the page is clicked (kiosk_audio.js) */
+/* the brain screen's speaker is locked until the page is clicked (kiosk.js) */
 /* bottom centre, accent-coloured and pulsing: a booth screen that stays silent is easy to miss (2026-10-21) */
 .k-audio-hint { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; display: none;
   padding: 10px 26px; border-radius: 24px; border: 2px solid var(--accent); background: rgba(12, 14, 18, 0.92);

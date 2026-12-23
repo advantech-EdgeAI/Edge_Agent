@@ -61,7 +61,7 @@ class IdleTimer {
 // What a node does, from its type - its colour on the brain screen (2026-10-20: dark nodes on the
 // dark background did not read as a pipeline from afar). Unknown types are 'other'.
 const NODE_CATEGORIES = {
-  cache: ['FrameCache', 'DepthCache'],
+  cache: ['FrameCache'],
   voice: ['VADFilter', 'WhisperASR', 'WakeWord', 'WakeWordFeedback', 'KokoroTTS', 'PiperTTS', 'WebAudioIn', 'WebAudioOut', 'RateLimit'],
   ai: ['AgentLoop', 'vLLM'],
   tools: ['Tools_Hub', 'Skills_Hub', 'SafetyReview'],
@@ -212,7 +212,7 @@ function noiseFloor(levels) {
 // The kiosk's fixed words, by language (?lang=en, the L key; 2026-10-21). Visitor-facing only: the
 // edit mode stays in Chinese, and the AI answers in whatever language it was asked.
 const KIOSK_TEXT = {
-  zh: {bootTitle: '系統啟動中', bootRestart: '系統重新啟動中', bootHint: '大型模型第一次載入約需 2–3 分鐘',
+  zh: {bootTitle: '系統啟動中', bootRestart: '系統重新啟動中', bootHint: '大型模型載入需要幾分鐘，請稍候',
        stepConnect: '連線到 Studio', stepPipeline: '載入 pipeline', stepModel: '載入 AI 模型',
        waitPreset: '等待載入 preset', nodes: n => `${n} 個節點`, queued: '排隊中，等前一個模型載完',
        failed: '載入失敗，系統會自動重試', waited: t => `已等待 ${t}`, minSec: (m, s) => m ? `${m} 分 ${s} 秒` : `${s} 秒`,
@@ -234,7 +234,7 @@ const KIOSK_TEXT = {
        status: {},   // a node's own status text shown as it is (the booth branch names its sensors' here)
        thinking: '思考中...', thought: s => `思考了 ${s} 秒`, toolRunning: '執行中...', toolDone: '✓ 完成', toolError: '✗ 失敗',
        toolDenied: '已拒絕', toolTimeout: '已逾時', toolArgs: '參數', prepareTool: '準備呼叫工具', phaseThinking: '思考中',
-       phaseAnswering: '產生回答', phaseRun: n => `執行 ${n}`, phaseConfirm: '等待確認', phaseTool: '執行工具', toolResult: '結果', round: n => `第 ${n} 輪`, allowConversation: '本次對話都允許',
+       phaseAnswering: '產生回答', phaseRun: n => `執行 ${n}`, phaseConfirm: '等待確認', phaseTool: '執行工具', toolResult: '結果', round: n => `第 ${n} 輪`, confirm: '確認', deny: '拒絕', allowConversation: '本次對話都允許',
        compacting: '正在整理歷史對話...', chatError: '發生錯誤', eventWaitingModel: '等待摘要模型載入…', eventSummarizing: '摘要產生中…',
        // the single-screen page (2026-11-04): typed only, four numbers in the banner, a tag on the camera
        placeholderTyped: '輸入問題…', speedShort: '生成', ttft: '首字', powerShort: '功耗',
@@ -253,7 +253,7 @@ const KIOSK_TEXT = {
        generateModeVideo: '圖片＋描述 → 生成影片（約 2–3 分鐘）', generateModeImage: '只有描述 → 生成一張圖片',
        labelCollect: '開始收集', labelStopPack: '停止並打包', labelCollecting: '收集中…', labelPacking: '打包中…',
        micOn: '開啟麥克風', micOff: '關閉麥克風', micDenied: '麥克風無法使用'},
-  en: {bootTitle: 'Starting up', bootRestart: 'Restarting', bootHint: 'A large model takes 2–3 minutes to load the first time',
+  en: {bootTitle: 'Starting up', bootRestart: 'Restarting', bootHint: 'A large model takes several minutes to load',
        stepConnect: 'Connect to Studio', stepPipeline: 'Load the pipeline', stepModel: 'Load the AI model',
        waitPreset: 'waiting for a preset', nodes: n => `${n} nodes`, queued: 'queued behind another model',
        failed: 'failed to load, retrying automatically', waited: t => `waiting ${t}`, minSec: (m, s) => m ? `${m} min ${s} s` : `${s} s`,
@@ -275,7 +275,7 @@ const KIOSK_TEXT = {
        status: {},
        thinking: 'Thinking...', thought: s => `Thought for ${s} s`, toolRunning: 'Running...', toolDone: '✓ Done', toolError: '✗ Failed',
        toolDenied: 'Denied', toolTimeout: 'Timed out', toolArgs: 'Arguments', prepareTool: 'Preparing a tool call', phaseThinking: 'Thinking',
-       phaseAnswering: 'Writing the answer', phaseRun: n => `Running ${n}`, phaseConfirm: 'Waiting for confirmation', phaseTool: 'Running the tool', toolResult: 'Result', round: n => `Round ${n}`, allowConversation: 'Allow for this conversation',
+       phaseAnswering: 'Writing the answer', phaseRun: n => `Running ${n}`, phaseConfirm: 'Waiting for confirmation', phaseTool: 'Running the tool', toolResult: 'Result', round: n => `Round ${n}`, confirm: 'Confirm', deny: 'Deny', allowConversation: 'Allow for this conversation',
        compacting: 'Tidying up the conversation history...', chatError: 'Something went wrong', eventWaitingModel: 'Waiting for the summary model…', eventSummarizing: 'Writing the summary…',
        placeholderTyped: 'Type a question…', speedShort: 'Speed', ttft: 'First token', powerShort: 'Power',
        trackTag: {tracking: 'Tracking: ', lookingFor: 'Looking for: ', sep: '   '}, tryAsking: 'Try asking: ',
@@ -354,8 +354,6 @@ function bannerKpis(perfState, lang) {
           {key: 'power', label: T.powerShort, value: fmt(sys.power_w && sys.power_w.total, 0, 'W')}];
 }
 
-// One page's edited tab laid over the preset's saved kiosk layout: the brain screen's main / sensor
-// and the single page's own tab share one file, and saving one page must not drop the other's.
 // Wire bend points (2026-11-06): drawn in the kiosk's edit mode, saved per wire as canvas coordinates.
 // The key names both ends with their ports, so two wires between the same nodes stay apart.
 const MAX_ROUTE_POINTS = 20;
@@ -412,6 +410,8 @@ function pathEnds(d) {
   return {start: [+n[0], +n[1]], end: [+n[n.length - 2], +n[n.length - 1]]};
 }
 
+// One page's edited tab laid over the preset's saved kiosk layout: the brain screen's main / sensor
+// and the single page's own tab share one file, and saving one page must not drop the other's.
 function mergeSavedLayout(saved, key, tab) {
   return Object.assign({}, saved || {}, {[key]: tab});
 }

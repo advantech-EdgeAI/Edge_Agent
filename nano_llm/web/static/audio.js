@@ -9,12 +9,12 @@ var audioInputStream;   // MediaStreamAudioSourceNode
 var audioInputCapture;  // AudioWorkletNode
 var audioOutputWorker;  // AudioWorkletNode
 var audioOutputMuted = false;
-var remoteCameraVideo;  // 隱藏的 <video> 元素，用來播放攝影機的 MediaStream
-var remoteCameraCanvas; // 隱藏的 <canvas> 元素，用來擷取靜態畫面
-var remoteCameraCaptureInterval; // 定期擷取畫面送出的 setInterval id（鏡頭串流開啟時，讓 AutoPrompt_ICL 每次都拿到最新畫面）
-var videoInputDeviceId;   // 使用者在 Video 設定裡選擇的攝影機 deviceId（undefined = 瀏覽器預設）
-var videoInputEnabled = false; // 視訊鏡頭按鈕目前的狀態（隱私開關，預設關閉，需要使用者主動打開）
-var webVideoInPluginCount = 0; // 目前圖上有幾個 WebVideoIn plugin，由 grid.js 的 addPlugin()/removePlugins() 維護
+var remoteCameraVideo;  // hidden <video> that plays the camera's MediaStream
+var remoteCameraCanvas; // hidden <canvas> that grabs still frames
+var remoteCameraCaptureInterval; // setInterval id of the periodic frame send (while the camera streams, so AutoPrompt_ICL always gets a current frame)
+var videoInputDeviceId;   // camera deviceId chosen in the Video settings (undefined = the browser's default)
+var videoInputEnabled = false; // state of the camera button (a privacy switch: off until the user turns it on)
+var webVideoInPluginCount = 0; // how many WebVideoIn plugins are on the graph, kept by grid.js addPlugin()/removePlugins()
 
 function checkMediaDevices() {
   return (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !navigator.mediaDevices.enumerateDevices) ? false : true;
@@ -59,10 +59,10 @@ function enumerateVideoDevices() {
 		return;
 	}
 
-	// 跟 enumerateAudioDevices() 一樣的做法：只是要一次權限、順便列出裝置清單、順便讓瀏覽器
-	// 記住這個來源已經授權過鏡頭（之後 ensureRemoteCameraOpen() 就不會再跳一次授權視窗）。
-	// 不保留這條 stream —— 真正開鏡頭串流的時機點是 WebVideoIn plugin 存在 + 視訊開關打開，
-	// 見 updateRemoteCameraState()，不是頁面載入的當下。
+	// Same as enumerateAudioDevices(): ask for permission once, list the devices, and let the browser
+	// remember that this origin may use the camera (so ensureRemoteCameraOpen() does not prompt again).
+	// The stream is not kept: the camera really opens when a WebVideoIn plugin exists and the switch is on,
+	// see updateRemoteCameraState(), not when the page loads.
 	navigator.mediaDevices.getUserMedia({ audio: false, video: true }).then((stream) => {
 		navigator.mediaDevices.enumerateDevices().then((devices) => {
 			stream.getTracks().forEach(track => track.stop()); // close the device opened to get permissions
@@ -79,7 +79,7 @@ function enumerateVideoDevices() {
 
 function onVideoInputDeviceChange() {
 	videoInputDeviceId = document.getElementById('video-input-select').value;
-	// 如果鏡頭現在正在串流中，換裝置要立刻生效（releaseRemoteCamera() + 重新開一次）
+	// if the camera is streaming now, a new device takes effect at once (releaseRemoteCamera() + open again)
 	if( videoInputEnabled && webVideoInPluginCount > 0 ) {
 		releaseRemoteCamera();
 		updateRemoteCameraState();
@@ -117,17 +117,7 @@ function openAudioDevices(inputDeviceId, outputDeviceId) {
 		console.log(audioInputTrack);
 		console.log(audioSettings);
 		
-		/*options = {
-			//mimeType: 'audio/webm; codecs=opus',
-			mimeType: 'audio/webm; codecs=pcm',
-		}
-		
-		audioMicRecorder = new MediaRecorder(audioInputDevice, options);
-		audioMicRecorder.ondataavailable = onMicAudio;
-		audioMicRecorder.start(250);  // capture interval in milliseconds */
-		
 		options = {
-			//'latencyHint': 1.0,
 			'sampleRate': audioSettings.sampleRate,
 			'sinkId': outputDeviceId,
 		};
@@ -147,27 +137,6 @@ function onAudioInputCapture(event) {
 
 	if( audioInputTrack.enabled )  // unmuted
 		sendWebsocket(event.data, type=MESSAGE_AUDIO);  // event.data is a Uint16Array
-	
-  //console.log('onAudioInputCapture()', event.data);
-	
-  /*msg = event.data;
-	
-	if( msg['type'] != 'audio' )
-		return;
-	
-	// encode to base64
-	var reader = new FileReader();
-	reader.readAsDataURL(new Blob([msg['data']]));
-	
-	reader.onloadend = function () {
-		json = JSON.stringify({
-				'type': 'audio',
-				'size': msg['data'].length * 2,  // 16-bit samples
-				'data': reader.result.slice(reader.result.indexOf(',') + 1), // remove the `data:...;base64,` header
-				'settings': audioInputTrack.getSettings(),
-			});
-		websocket.send(json);
-	};*/
 }
 
 function onAudioOutput(samples) {
@@ -176,25 +145,6 @@ function onAudioOutput(samples) {
 		audioOutputWorker.port.postMessage(int16Array, [int16Array.buffer]);
 	}
 }
-
-/*function onMicAudio(event) {  // previous handler used with MediaRecorder
-	data = event.data;
-	console.log(`onMicAudio()  size=${data.size} type=${data.type}`);
-	
-	// encode to base64
-	var reader = new FileReader();
-	reader.readAsDataURL(data);
-	
-	reader.onloadend = function () {
-		json = JSON.stringify({
-				'type': 'audio',
-				'size': data.size,
-				'mime': data.type,
-				'data': reader.result.slice(reader.result.indexOf(',') + 1), // remove the `data:...;base64,` header
-			});
-		websocket.send(json);
-	};
-}*/
 
 function ensureRemoteCameraOpen(onReady) {
 	// Reuse only if the cached element is still actually attached AND its stream is still
@@ -210,22 +160,22 @@ function ensureRemoteCameraOpen(onReady) {
 	if( remoteCameraVideo && document.body.contains(remoteCameraVideo) && trackLive ) {
 		if( onReady )
 			onReady();
-		return;  // 已經開過了，而且對應的 DOM 元素和視訊軌道都還活著，不重複要權限
+		return;  // already open, and its DOM element and video track are still alive: do not ask for permission again
 	}
 	remoteCameraVideo = null;  // stale (detached element and/or dead track) - discard, reacquire below
 	const constraints = { audio: false, video: videoInputDeviceId ? { deviceId: { exact: videoInputDeviceId } } : true };
 	navigator.mediaDevices.getUserMedia(constraints).then((stream) => {
-		// 優先重複使用 WebVideoIn plugin 產生的面板 <video> 元素（同一顆元素兼做預覽顯示
-		// 跟下面 captureAndSendCameraFrame() 的擷取來源）；找不到（例如目前載入的
-		// pipeline/preset 沒有 WebVideoIn 這個 plugin）就照舊建立隱藏的 detached video 元素。
+		// Prefer the WebVideoIn panel's <video> (the same element is the preview and the source of
+		// captureAndSendCameraFrame() below); without one (the loaded preset has no WebVideoIn plugin)
+		// create the hidden, detached video element as before.
 		const widgetVideo = document.querySelector('video[data-role="web-video-in"]');
 		remoteCameraVideo = widgetVideo || document.createElement('video');
 		remoteCameraVideo.srcObject = stream;
 		remoteCameraCanvas = document.createElement('canvas');
 		if( onReady ) {
-			remoteCameraVideo.onloadedmetadata = () => {  // 等第一個畫面真的解碼出來才觸發，videoWidth 才會有值
+			remoteCameraVideo.onloadedmetadata = () => {  // fires once the first frame is decoded, so videoWidth has a value
 				if( widgetVideo ) {
-					// 面板裡的 video 元素預設是隱藏的，等畫面真的準備好才顯示，並隱藏狀態文字
+					// the panel's video starts hidden; show it (and hide the status text) once a frame is ready
 					widgetVideo.style.display = 'block';
 					const statusEl = document.getElementById(widgetVideo.id.replace(/_video$/, '_status'));
 					if( statusEl )
@@ -235,8 +185,8 @@ function ensureRemoteCameraOpen(onReady) {
 			};
 		}
 
-		remoteCameraVideo.muted = true;  // 這條 stream 本來就沒有音軌，靜音只是保險，避免瀏覽器自動播放政策卡住
-		remoteCameraVideo.playsInline = true;  // 讓部分手機瀏覽器用行內顯示，不要跳全螢幕
+		remoteCameraVideo.muted = true;  // the stream has no audio track; muting only keeps autoplay policies from blocking it
+		remoteCameraVideo.playsInline = true;  // inline playback on mobile browsers instead of full screen
 
 		remoteCameraVideo.play();
 	}).catch(reportError);
@@ -244,7 +194,7 @@ function ensureRemoteCameraOpen(onReady) {
 
 function captureAndSendCameraFrame() {
 	if( !remoteCameraVideo || !remoteCameraVideo.videoWidth )
-		return;  // 攝影機還沒開啟，或第一個畫面還沒到
+		return;  // the camera is not open yet, or its first frame has not arrived
 	remoteCameraCanvas.width = remoteCameraVideo.videoWidth;
 	remoteCameraCanvas.height = remoteCameraVideo.videoHeight;
 	remoteCameraCanvas.getContext('2d').drawImage(remoteCameraVideo, 0, 0);
@@ -255,8 +205,8 @@ function captureAndSendCameraFrame() {
 	}, 'image/jpeg', 0.85);
 }
 
-// 停止定期送畫面、關掉軌道、把面板收回「未啟用」狀態。鏡頭是否重新開啟完全交給
-// updateRemoteCameraState() 之後的判斷，這裡只負責釋放。
+// Stop the periodic frame send, close the track, and put the panel back to its idle state. Whether the camera
+// opens again is updateRemoteCameraState()'s decision; this only releases it.
 function releaseRemoteCamera() {
 	if( remoteCameraCaptureInterval ) {
 		clearInterval(remoteCameraCaptureInterval);
@@ -267,8 +217,8 @@ function releaseRemoteCamera() {
 			remoteCameraVideo.srcObject.getTracks().forEach(track => track.stop());
 			remoteCameraVideo.srcObject = null;
 		}
-		// 如果是接在 WebVideoIn 面板上的 <video> 元素（id 是 "..._video"），把畫面收起來、
-		// 恢復顯示狀態文字；detached 的隱藏元素（沒有 id）就不用管，反正本來就看不到。
+		// The WebVideoIn panel's <video> (id "..._video"): hide the picture and show the status text again;
+		// the detached hidden element (no id) needs nothing, it was never visible.
 		if( remoteCameraVideo.id && remoteCameraVideo.id.endsWith('_video') ) {
 			remoteCameraVideo.style.display = 'none';
 			const statusEl = document.getElementById(remoteCameraVideo.id.replace(/_video$/, '_status'));
@@ -289,9 +239,9 @@ function startRemoteCameraStreaming() {
 	});
 }
 
-// 唯一判斷「要不要真的開鏡頭串流」的地方：WebVideoIn 節點存在於圖上，
-// 且視訊開關是打開的。兩個條件的來源（grid.js 的 plugin add/remove、
-// toggleVideoInput()）都呼叫這裡，不各自決定要不要開鏡頭。
+// The one place that decides whether the camera streams: a WebVideoIn node is on the graph
+// and the camera switch is on. Both sources of change (grid.js plugin add/remove,
+// toggleVideoInput()) call this instead of deciding on their own.
 function updateRemoteCameraState() {
 	if( webVideoInPluginCount > 0 && videoInputEnabled )
 		startRemoteCameraStreaming();
@@ -299,7 +249,7 @@ function updateRemoteCameraState() {
 		releaseRemoteCamera();
 }
 
-// 由 grid.js 的 addPlugin()/removePlugins() 呼叫，回報目前圖上有幾個 WebVideoIn plugin。
+// Called by grid.js addPlugin()/removePlugins() with the number of WebVideoIn plugins on the graph.
 function setWebVideoInCount(count) {
 	webVideoInPluginCount = count;
 	updateRemoteCameraState();

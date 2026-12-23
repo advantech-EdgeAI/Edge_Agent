@@ -43,17 +43,12 @@ function placeLabel(box, w, h, placed, rect) {
   return candidates.find(c => inside(c) && !overlaps(c)) || candidates.find(inside) || candidates[0];
 }
 
-function viewsForNode(sources, node) {
-  if (!node) return [];
-  return Object.keys(sources).filter(name => sources[name] === node);
-}
-
 function isStale(lastTime, now, maxAge) {
   return typeof lastTime !== 'number' || now - lastTime > (maxAge || STALE_SECONDS);
 }
 
 if (typeof module !== 'undefined')
-  module.exports = {PALETTE, containRect, boxToPixels, labelText, colorFor, placeLabel, viewsForNode, isStale};
+  module.exports = {PALETTE, containRect, boxToPixels, labelText, colorFor, placeLabel, isStale};
 
 // ---- browser side -----------------------------------------------------------------------------
 var trackBoxesByNode = {};      // node name -> {time (s), tracks}

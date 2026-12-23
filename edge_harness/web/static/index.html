@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Edge Harness</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<svg hidden aria-hidden="true">
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M19 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-7.8 7.8a1.5 1.5 0 0 1-2.2-2.2l7-7"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4"/></symbol>
+  <symbol id="i-picture" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4 3.5 2.5L16 12l4.5 4"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3.5l7.5 4v9l-7.5 4-7.5-4v-9zM4.5 7.5l7.5 4 7.5-4M12 11.5v9"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM12 11v5M9.5 13.5h5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6 12v.01M12 12v.01M18 12v.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+<div class="app" id="app">
+  <header class="topbar">
+    <button class="icon-btn" id="sessions-btn" type="button" aria-label="Conversations" title="Conversations" aria-controls="sessions" hidden><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
+    <img class="logo" src="/static/advantech_logo.png" alt="Advantech" width="127" height="26">
+    <h1 class="brand">Edge Harness</h1>
+    <span class="conn off" id="conn" role="status"><span id="conn-text">Connecting&hellip;</span></span>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="device-btn" type="button" aria-label="Device" title="Device" aria-controls="device"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></button>
+    <button class="icon-btn" id="status-btn" type="button" aria-label="Details" title="Details"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+    <button class="icon-btn" id="clear-btn" type="button" aria-label="New conversation" title="New conversation"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </header>
+
+  <nav class="sessions" id="sessions" aria-label="Conversations" hidden>
+    <button class="new-session" id="new-btn" type="button" aria-label="New conversation"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New</button>
+    <div class="session-list" id="session-list"></div>
+  </nav>
+
+  <div class="talk">
+  <main class="chat" id="chat">
+    <div class="chat-inner" id="chat-inner">
+      <section class="empty" id="empty">
+        <h2 id="empty-title">What should we do?</h2>
+      </section>
+    </div>
+  </main>
+
+  <div class="alerts" id="alerts"></div>
+
+  <div class="turn-slot">
+    <section class="your-turn" id="confirm" role="alertdialog" aria-labelledby="confirm-title" hidden>
+      <div class="your-turn-head"><h2 id="confirm-title"></h2><span class="muted" id="confirm-sub"></span></div>
+      <div class="your-turn-body" id="confirm-body"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="confirm-allow" type="button">Allow once</button>
+        <button class="btn" id="confirm-conv" type="button">Allow in this conversation</button>
+        <button class="btn" id="confirm-deny" type="button">Deny</button>
+      </div>
+    </section>
+    <section class="your-turn" id="choice" role="alertdialog" aria-labelledby="choice-title" hidden>
+      <h2 id="choice-title"></h2>
+      <p id="choice-text"></p>
+      <div class="actions" id="choice-actions"></div>
+    </section>
+  </div>
+
+  <footer class="composer">
+    <div class="composer-inner">
+      <div class="attachments" id="attachments" hidden></div>
+      <textarea id="input" rows="2" placeholder="Ask about this device or give it a task" aria-label="Your message" autofocus></textarea>
+      <div class="composer-row">
+        <button class="icon-btn" id="attach-btn" type="button" aria-label="Attach files or pictures" title="Attach files or pictures"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button>
+        <input id="attach-input" type="file" multiple hidden>
+        <button class="btn-link workspace" id="workspace" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span id="workspace-name"></span></button>
+        <select id="model" aria-label="Model" hidden></select>
+        <span class="mode" id="mode"></span>
+        <span class="spacer"></span>
+        <button class="send" id="send-btn" type="button" aria-label="Send" title="Send"><svg class="icon" aria-hidden="true"><use id="send-icon" href="#i-send"/></svg></button>
+      </div>
+    </div>
+  </footer>
+  <div class="starters" id="starters" hidden></div>
+  </div>
+
+  <aside class="side" id="device" aria-label="Device and tool output">
+    <div class="device" id="device-view">
+      <button class="icon-btn side-close" id="device-close" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <div class="device-body" id="device-body"><p class="muted">Reading the device&hellip;</p></div>
+      <p class="device-age" id="device-age"></p>
+    </div>
+    <div class="output" id="output" hidden>
+      <div class="output-head"><button class="icon-btn back" id="output-back" type="button" aria-label="Back to device" title="Back to device"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="output-name"></h2><span class="muted" id="output-state"></span></div>
+      <div class="output-body" id="output-body"></div>
+    </div>
+  </aside>
+</div>
+
+<aside class="drawer" id="drawer" aria-label="Details" hidden>
+  <div class="drawer-head">
+    <h2>Details</h2>
+    <button class="icon-btn" id="drawer-close" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+
+<div class="overlay" id="folders" hidden>
+  <section class="picker" role="dialog" aria-modal="true" aria-labelledby="folders-title">
+    <div class="picker-head"><h2 id="folders-title">Choose a working folder</h2><button class="icon-btn" id="folders-close" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p class="muted">The model reads and changes files here. It opens a new conversation.</p>
+    <div class="recent" id="folders-recent"></div>
+    <div class="picker-path"><button class="icon-btn" id="folders-up" type="button" aria-label="Folder above" title="Folder above"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><span id="folders-path"></span><span class="spacer"></span><button class="icon-btn" id="folders-new" type="button" aria-label="New folder" title="New folder"><svg class="icon" aria-hidden="true"><use href="#i-folder-plus"/></svg></button></div>
+    <div class="folder-list" id="folders-list" tabindex="0" aria-label="Folders; right-click to add one"></div>
+    <p class="login-error" id="folders-error" role="alert"></p>
+    <div class="actions"><span class="spacer"></span><button class="btn btn-primary" id="folders-use" type="button">Use this folder</button></div>
+  </section>
+</div>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+
+<div class="overlay opaque login" id="login" hidden>
+  <form class="dialog login-card" id="login-form">
+    <img class="logo" src="/static/advantech_logo.png" alt="Advantech" width="153" height="31">
+    <h2>Access code</h2>
+    <p class="muted">This page runs commands on the device. Enter the access code printed where it was started.</p>
+    <input id="login-token" type="password" autocomplete="current-password" aria-label="Access code" required>
+    <div class="login-error" id="login-error"></div>
+    <button class="btn btn-primary" type="submit">Open</button>
+  </form>
+</div>
+
+<script src="/static/logic.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

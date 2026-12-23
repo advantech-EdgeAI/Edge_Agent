@@ -41,14 +41,12 @@
    },
    "max_output_tokens": 64,
    "system_prompt": "You are a helpful assistant.",
-   "max_tool_calls": 10,
-   "max_history_turns": 20,
    "init_kwargs": {
     "max_output_tokens": 64,
     "drop_inputs": true,
     "name": "vLLM",
     "model": "/data/models/local/MiniCPM-o-2_6",
-    "gpu_memory_utilization": 0.3,
+    "gpu_memory_gb": 38.4,
     "max_model_len": 8192,
     "video_mode": "mp4",
     "video_fps": 8

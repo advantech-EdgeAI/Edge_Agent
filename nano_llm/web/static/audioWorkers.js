@@ -7,7 +7,6 @@
 
 class AudioCaptureProcessor extends AudioWorkletProcessor {
   process([inputs], [outputs], parameters) {
-		//console.log(`AudioCaptureProcessor::process(${inputs.length}, ${outputs.length})`);
 		// convert float->int16 samples
 		var input = inputs[0]; 
 		var samples = new Int16Array(input.length);
@@ -16,10 +15,6 @@ class AudioCaptureProcessor extends AudioWorkletProcessor {
 			samples[i] = 32767 * Math.min(Math.max(input[i], -1), 1);
 		
 		this.port.postMessage(samples, [samples.buffer]);
-		
-		// relay outputs
-		//for( let i=0; i < inputs.length && i < outputs.length; i++ )
-		//	outputs[i].set(inputs[i]);
 		
     return true;
   }
@@ -44,13 +39,6 @@ class AudioOutputProcessor extends AudioWorkletProcessor {
 		const output = outputs[0];
 		var samplesWritten = 0;
 		
-		/*for(let i = 0; i < output.length; i++) {
-				output[i] = Math.sin(this.sampleCount * (Math.sin(this.sampleCount/24000.0) + 440.0) * Math.PI * 2.0 / 48000.0); //* 32767;
-				this.sampleCount++;
-		}*/
-		
-		//console.log(`audio queue length ${this.queue.length} ${output.length} ${this.playhead}`);
-		
 		while( this.queue.length > 0 && samplesWritten < output.length ) {
 			for( let i=samplesWritten; i < output.length && this.playhead < this.queue[0].length; i++ ) {
 				output[i] = this.queue[0][this.playhead] / 32767.0;
@@ -64,10 +52,6 @@ class AudioOutputProcessor extends AudioWorkletProcessor {
 			}
 		}
 
-		/*if( samplesWritten < output.length ) {
-			console.warn(`gap in output audio  (${samplesWritten} of ${output.length} samples written)`);
-		}*/
-		
 		for( let i=samplesWritten; i < output.length; i++ ) {
 			output[i] = 0;
 		}

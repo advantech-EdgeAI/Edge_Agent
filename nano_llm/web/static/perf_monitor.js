@@ -112,35 +112,7 @@ function addPerformanceMonitorWidget(name, id, title, grid_options) {
   return widget;
 }
 
-// The four headline numbers in any container (the kiosk brain screen, spec 2026-10-20-kiosk-display
-// §4.2); fed by the same output-0 listener as the Studio widget.
-const perfMonitorMounts = {};   // name -> [element]
-
-function mountPerformanceMonitor(name, container) {
-  container.innerHTML = `
-    <div class="perf-cards perf-kiosk">
-      <div class="perf-card"><div class="perf-label">Response time</div><div class="perf-value" data-k="response">—</div></div>
-      <div class="perf-card"><div class="perf-label">Generation speed</div><div class="perf-value" data-k="speed">—</div></div>
-      <div class="perf-card"><div class="perf-label">GPU</div><div class="perf-value" data-k="gpu">—</div></div>
-      <div class="perf-card"><div class="perf-label">Module power</div><div class="perf-value" data-k="power">—</div></div>
-    </div>`;
-  (perfMonitorMounts[name] = perfMonitorMounts[name] || []).push(container);
-  addPerformanceMonitorHooks(name);
-  renderPerformanceMonitor(name);
-  return container;
-}
-
-function renderPerfMounts(name) {
-  const mounts = (perfMonitorMounts[name] || []).filter(el => document.body.contains(el));
-  perfMonitorMounts[name] = mounts;
-  if (!mounts.length) return;
-  const v = compactView(perfMonitorStates[name] || {});
-  for (const el of mounts)
-    for (const cell of el.querySelectorAll('[data-k]')) cell.textContent = v[cell.dataset.k];
-}
-
 function renderPerformanceMonitor(name) {
-  renderPerfMounts(name);
   const id = `${name}_grid`;
   if (!document.getElementById(`${id}_compact`)) return;
   const state = perfMonitorStates[name] || {};

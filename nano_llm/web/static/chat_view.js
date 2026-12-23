@@ -64,7 +64,6 @@ function statusPrefix(roundIndex) {
 
 function scrollBottom(container) {  // https://stackoverflow.com/a/21067431
   container.scrollTop = container.scrollHeight - container.clientHeight;
-  //console.log(`scrolling to bottom ${container.scrollTop} ${container.scrollHeight} ${container.clientHeight}`);
 }
 
 // "Follow the latest output" for a chat history div: while the user is at the bottom, any change
@@ -129,9 +128,6 @@ function updateChatHistory(id, history) {
     
     for( let n=0; n < history.length; n++ ) {
       const role = history[n]['role'];
-
-      /*if( role == 'system' )
-        continue;*/
 
       // Persistent tool-call record: AgentLoop._display_turns_since_reset() inserts one of
       // these as its own independent history entry per tool call, between the user's message
@@ -554,8 +550,8 @@ function addAgentLoopTimeline(name, history_id, type) {
     if (!statusEl) return;
     setStatusPhase(chatWord('phaseConfirm', 'Waiting for confirmation'));
     statusEl.innerHTML =
-      `<button class="btn btn-sm btn-danger timeline-confirm-btn">Confirm</button> ` +
-      `<button class="btn btn-sm btn-secondary timeline-deny-btn">Deny</button>` +
+      `<button class="btn btn-sm btn-danger timeline-confirm-btn">${chatWord('confirm', 'Confirm')}</button> ` +
+      `<button class="btn btn-sm btn-secondary timeline-deny-btn">${chatWord('deny', 'Deny')}</button>` +
       (data['call_id'] && data['allow_conversation'] !== false ? ` <button class="btn btn-sm btn-warning timeline-allow-btn">${chatWord('allowConversation', 'Allow for this conversation')}</button>` : '');
     statusEl.querySelector('.timeline-confirm-btn').addEventListener('click', function() {
       sendWebsocket({[safety_review_name]: {'confirm': {'request_id': data['request_id']}}});

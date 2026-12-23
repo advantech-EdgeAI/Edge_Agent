@@ -41,7 +41,6 @@ python3 /opt/NanoLLM/apply_mlc_patches.py
 # working behavior is never touched.
 if [ -f /etc/nv_tegra_release ]; then
     L4T_MAJOR=$(grep -oP '(?<=# R)[0-9]+' /etc/nv_tegra_release | head -1)
-    export EDGE_AGENT_L4T_MAJOR="$L4T_MAJOR"
     if [ -n "$L4T_MAJOR" ] && [ "$L4T_MAJOR" -ge 39 ] && [ -f /usr/local/lib/libnvidia-encode.so ]; then
         rm -f /usr/local/lib/libnvidia-encode.so
         ldconfig 2>/dev/null
@@ -49,11 +48,7 @@ if [ -f /etc/nv_tegra_release ]; then
     fi
 fi
 
-# Start the MQTT broker (used by Attire_det_webrtc_MQTT_advan)
-if ! command -v mosquitto &>/dev/null; then
-    echo "[container_start] Installing mosquitto..."
-    apt-get install -y -q mosquitto 2>/dev/null
-fi
+# Start the MQTT broker (used by Attire_det_webrtc_MQTT_advan; the image has mosquitto)
 if command -v mosquitto &>/dev/null; then
     mosquitto -d 2>/dev/null && echo "[container_start] MQTT broker started on port 1883"
 fi
@@ -66,12 +61,13 @@ else
     WS_PORT=49001
 fi
 
-# Auto-select Web port (8050 default; fall back to 8051 if zombie socket present)
+# Auto-select Web port (8050 default; fall back to 8052 if zombie socket present - not 8051, AI Support's port on
+# the same host network)
 if python3 -c "import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('',8050)); s.close()" 2>/dev/null; then
     WEB_PORT=8050
 else
-    echo "[container_start] Port 8050 busy (zombie socket), using 8051"
-    WEB_PORT=8051
+    echo "[container_start] Port 8050 busy (zombie socket), using 8052 - open https://<this machine>:8052"
+    WEB_PORT=8052
 fi
 
 # EDGE_AGENT_LOAD=<preset> (start.sh): load it at start - also after `docker restart`, which otherwise
@@ -82,5 +78,7 @@ if [ -n "${EDGE_AGENT_LOAD:-}" ]; then
     LOAD_ARGS=(--load "${EDGE_AGENT_LOAD}")
 fi
 
+# AI Support's live check talks to this Studio (nano_llm/ai_support/studio_link.py): the ports it really has
+export EDGE_AGENT_STUDIO_WS_PORT=${WS_PORT} EDGE_AGENT_STUDIO_WEB_PORT=${WEB_PORT}
 echo "[container_start] Starting Edge Agent Studio on ws-port=${WS_PORT} web-port=${WEB_PORT}..."
 exec python3 -m nano_llm.studio --ws-port ${WS_PORT} --web-port ${WEB_PORT} "${LOAD_ARGS[@]}"

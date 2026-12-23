@@ -8,6 +8,7 @@
   const L = window.AISupportLogic;
   const API = '/api/ai_support';
   const STORE_KEY = 'edgeAgent.aiSupportOpen';
+  const MODEL_KEY = 'edgeAgent.aiSupportModel';
   const CHECKS_KEY = 'edgeAgent.aiSupportChecksOpen';
   const START_GRACE_MS = 30000;        // the supervisor picks the start request up within a few seconds
   const DRAFT_HINT = 'Draft: no plugin has been created and the running preset is not affected.';
@@ -71,6 +72,8 @@
         </div>
         <div class="offcanvas-body d-flex flex-column pt-0">
           <div id="aiSupportBanner" class="ai-banner"><span class="ai-banner-text"></span>
+            <select id="aiSupportModel" class="form-select form-select-sm ms-2 ai-model-select" style="display: none"
+                    title="The model AI Support loads when you press Start"></select>
             <button type="button" class="btn btn-sm btn-outline-light ms-2" id="aiSupportRetry" style="display: none">Start</button></div>
           <div id="aiSupportChat" class="ai-chat flex-grow-1"></div>
           <form id="aiSupportForm" class="ai-input d-flex gap-2 mt-2">
@@ -142,6 +145,9 @@
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
     $('aiSupportRetry').addEventListener('click', () => start());
+    $('aiSupportModel').addEventListener('change', e => {
+      try { localStorage.setItem(MODEL_KEY, e.target.value); } catch (err) { /* private window */ }
+    });
     $('aiSupportAllow').addEventListener('click', () => answerConfirm(true));
     $('aiSupportDecline').addEventListener('click', () => answerConfirm(false));
     $('aiSupportSave').addEventListener('click', () => saveFlow());
@@ -181,8 +187,25 @@
     banner.querySelector('.ai-banner-text').textContent = b.text;
     const phase = shown && shown.phase;
     $('aiSupportRetry').style.display = L.canStart(shown) ? '' : 'none';   // an unknown status too (minor 8)
+    showModelMenu(L.canStart(shown));
     $('aiSupportTitle').textContent = 'AI Support' + (S.status && S.status.model ? ` - ${S.status.model}` : '');
     updateControls();
+  }
+
+  // The model menu next to Start (2026-12-16): offered by /status, remembered per browser
+  function showModelMenu(visible) {
+    const menu = $('aiSupportModel');
+    const models = (S.status && S.status.models) || [];
+    if (!models.length) { menu.style.display = 'none'; return; }
+    let stored = null;
+    try { stored = localStorage.getItem(MODEL_KEY); } catch (e) { /* private window */ }
+    const choice = menu.value || L.modelChoice(models, stored, S.status);
+    if (menu.options.length !== models.length) {
+      menu.textContent = '';
+      for (const m of models) menu.add(new Option(m.label, m.value));
+    }
+    menu.value = models.some(m => m.value === choice) ? choice : models[0].value;
+    menu.style.display = visible ? '' : 'none';
   }
 
   async function refreshStatus() {
@@ -211,7 +234,8 @@
   async function start() {
     S.startRequestedAt = Date.now();
     showStatus();
-    const r = await api('POST', '/start', {});
+    const model = $('aiSupportModel').value || undefined;
+    const r = await api('POST', '/start', model ? {model} : {});
     if (!r.ok) notice(r.data.error || `Could not start AI Support (${r.status}).`, 'error');
     watchStatus();
   }
@@ -269,6 +293,7 @@
       if (r.status === 503) { watchStatus(); return; }          // the service stopped (idle, closed, crashed)
       if (!r.ok) { await sleep(3000); continue; }
       if (r.data.next < S.since) { resume(); return; }          // a new service process numbers from 0 again
+      if (r.data.missed) { resume(); return; }                  // events left the ring before this page read them
       S.since = r.data.next;
       for (const ev of r.data.events || []) handle(ev);
       renderAll();

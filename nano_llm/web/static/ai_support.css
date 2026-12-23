@@ -2,6 +2,7 @@
 .ai-support-panel.offcanvas-end { width: 420px; max-width: 100vw; background: rgba(36, 36, 36, 0.98); color: #ddd; }
 .ai-support-panel .offcanvas-body { min-height: 0; }
 .ai-banner { font-size: 0.85rem; padding: 4px 8px; border-radius: 4px; margin-bottom: 6px; display: flex; align-items: center; }
+.ai-model-select { width: auto; max-width: 15rem; padding-top: 1px; padding-bottom: 1px; }
 .ai-banner.ai-ok { background: rgba(40, 120, 60, 0.35); }
 .ai-banner.ai-info { background: rgba(80, 80, 80, 0.5); }
 .ai-banner.ai-error { background: rgba(160, 40, 40, 0.45); }
@@ -18,7 +19,6 @@
 .ai-msg-tool.ai-tool-error { color: #e88; }
 .ai-msg-alert { background: rgba(160, 110, 30, 0.4); font-size: 0.85rem; }
 .ai-input textarea { resize: vertical; }
-.ai-section-title { font-size: 0.8rem; text-transform: uppercase; color: #999; }
 /* Checks keep their own height: a long chat no longer squeezes them (user 2026-12-03) */
 .ai-checks-box { flex-shrink: 0; border-top: 1px solid #444; padding-top: 4px; }
 .ai-checks-toggle { background: none; border: 0; color: #ccc; text-align: left; font-size: 0.85rem; padding: 2px 0; }
